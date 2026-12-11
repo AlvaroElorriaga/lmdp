@@ -13,7 +13,21 @@
     <title>LMDP</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><p id="arranque" style="color:#9aa3ad;font-family:system-ui;text-align:center;margin-top:40vh">Cargando LMDP…</p></div>
+    <script>
+      (function () {
+        var errs = [];
+        function show() {
+          var r = document.getElementById('root');
+          if (!r || (r.children.length && !document.getElementById('arranque'))) return;
+          r.innerHTML = '<div style="color:#eee;font-family:system-ui;padding:24px;font-size:14px"><b>LMDP no ha podido arrancar.</b><br>Haz captura de esto y mándasela a Alvaro:<pre style="white-space:pre-wrap;color:#f88">' +
+            (errs.join('\n\n') || 'Sin errores; se ha quedado cargando.') + '\n\n' + location.href + '\n' + navigator.userAgent + '</pre></div>';
+        }
+        window.addEventListener('error', function (e) { errs.push(String(e.message || e) + (e.filename ? ' @ ' + e.filename + ':' + e.lineno : '')); setTimeout(show, 300); });
+        window.addEventListener('unhandledrejection', function (e) { errs.push('Promesa: ' + String(e.reason && (e.reason.stack || e.reason.message) || e.reason)); setTimeout(show, 300); });
+        setTimeout(show, 10000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
