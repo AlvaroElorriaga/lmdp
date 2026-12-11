@@ -5,14 +5,15 @@
  *  3. Si hay clave de football-data.org, carga los partidos de Liga y sus resultados (cada hora).
  *  4. Si hay clave de the-odds-api.com, pone las probabilidades de las casas reales (cada 12 horas).
  */
-import admin from 'firebase-admin';
+import { initializeApp, cert } from 'firebase-admin/app';
+import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { getMessaging } from 'firebase-admin/messaging';
 
 const APP_URL = process.env.APP_URL || 'https://alvaroelorriaga.github.io/lmdp/';
 const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || '{}');
 if (!sa.project_id) { console.log('Falta el secreto FIREBASE_SERVICE_ACCOUNT'); process.exit(0); }
-admin.initializeApp({ credential: admin.credential.cert(sa) });
-const db = admin.firestore();
-const FieldValue = admin.firestore.FieldValue;
+initializeApp({ credential: cert(sa) });
+const db = getFirestore();
 const now = Date.now();
 const MIN = 60000, HOUR = 3600000, DAY = 86400000;
 
@@ -54,7 +55,7 @@ async function send(uids, cat, title, body, url = '') {
     for (const t of user.tokens || []) { tokens.push(t); owner[t] = u; }
   }
   if (!tokens.length) return 0;
-  const res = await admin.messaging().sendEachForMulticast({
+  const res = await getMessaging().sendEachForMulticast({
     tokens,
     webpush: {
       headers: { Urgency: 'high', TTL: String(6 * 3600) },
