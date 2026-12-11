@@ -1,0 +1,170 @@
+import { useMemo, useState } from 'react';
+import { useApp } from '../data/store';
+import { Top, useAct, go, Toggle, Seg, Avatar, Name, AmountInput } from '../components/ui';
+import { createBet, createDuel, optionItems, historyProbs, balanceOf } from '../data/actions';
+import { IDEAS, type Idea } from '../content/ideas';
+import { buildOptions, fmtOdds } from '../lib/economy';
+import { DAY, HOUR, dayId, madridTime } from '../lib/time';
+
+type Kind = 'yesno' | 'people' | 'list';
+
+function closePresets(now: number): [string, number][] {
+  const today = dayId(now);
+  const tonight = madridTime(today, 23, 59);
+  return [
+    ['1 hora', now + HOUR],
+    ['Hoy 23:59', tonight > now + 2 * 60000 ? tonight : now + 3 * HOUR],
+    ['Mañana', madridTime(dayId(now + DAY), 23, 59)],
+    ['3 días', now + 3 * DAY],
+    ['1 semana', now + 7 * DAY],
+  ];
+}
+
+function toLocalInput(ts: number) {
+  const d = new Date(ts - new Date().getTimezoneOffset() * 60000);
+  return d.toISOString().slice(0, 16);
+}
+
+export function CreateBet({ ideas }: { ideas?: boolean }) {
+  const s = useApp();
+  const { busy, run } = useAct();
+  const [showIdeas, setShowIdeas] = useState(!!ideas);
+  const [q, setQ] = useState('');
+  const [cat, setCat] = useState('Todas');
+  const [title, setTitle] = useState('');
+  const [kind, setKind] = useState<Kind>('yesno');
+  const [list, setList] = useState('');
+  const [about, setAbout] = useState<string>('');
+  const [secret, setSecret] = useState(false);
+  const presets = useMemo(() => closePresets(Date.now()), []);
+  const [closes, setCloses] = useState(presets[2][1]);
+  const [ideaId, setIdeaId] = useState<string | null>(null);
+
+  const cats = ['Todas', ...new Set(IDEAS.map((i) => i.cat))];
+  const filtered = IDEAS.filter((i) => (cat === 'Todas' || i.cat === cat) && i.title.toLowerCase().includes(q.toLowerCase()));
+
+  const items = kind === 'yesno' ? optionItems('yesno', []) : kind === 'people' ? optionItems('people', s.users.map((u) => u.id).filter((u) => u !== about)) : list.split('\n').map((x) => x.trim()).filter(Boolean).map((label, i) => ({ id: `o${i}`, label }));
+  const h = historyProbs(ideaId, items.map((i) => i.id));
+  const preview = items.length >= 2 ? buildOptions(items, h.probs) : [];
+
+  const useIdea = (i: Idea) => {
+    setTitle(i.title);
+    setIdeaId(i.id);
+    if (i.opts === 'yesno') setKind('yesno');
+    else if (i.opts === 'people') setKind('people');
+    else { setKind('list'); setList(i.opts.join('\n')); }
+    setShowIdeas(false);
+  };
+
+  if (showIdeas) {
+    return (
+      <>
+        <Top title="Banco de ideas" backBtn />
+        <div className="page">
+          <input placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="scrollx">{cats.map((c) => <button key={c} className={`chip ${cat === c ? 'on' : ''}`} onClick={() => setCat(c)}>{c}</button>)}</div>
+          <div className="dim">{filtered.length} ideas. Toca una para lanzarla.</div>
+          {filtered.map((i) => (
+            <button key={i.id} className="opt" onClick={() => useIdea(i)}>
+              <div className="grow"><div className="bold">{i.title}</div><div className="dim">{i.cat} · {i.opts === 'yesno' ? 'Sí / No' : i.opts === 'people' ? 'Personas' : i.opts.join(' / ')}</div></div>
+            </button>
+          ))}
+          <button className="btn ghost" onClick={() => setShowIdeas(false)}>Escribir la mía</button>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Top title="Nueva apuesta" backBtn />
+      <div className="page">
+        <button className="btn ghost small" onClick={() => setShowIdeas(true)}>💡 Elegir del banco de ideas</button>
+        <div className="field"><label className="label">¿Sobre qué?</label><textarea value={title} placeholder="¿Llegará Jon antes de las 22:00?" onChange={(e) => { setTitle(e.target.value); setIdeaId(null); }} /></div>
+        <div className="field"><label className="label">Opciones</label><Seg value={kind} onChange={setKind} options={[['yesno', 'Sí / No'], ['people', 'Personas'], ['list', 'Lista']]} /></div>
+        {kind === 'list' && <textarea value={list} onChange={(e) => setList(e.target.value)} placeholder={'Una opción por línea\nAntes de las 2\nDe 2 a 4\nDespués de las 4'} />}
+
+        <div className="field">
+          <label className="label">¿Es sobre alguien? (no podrá apostar)</label>
+          <div className="scrollx">
+            <button className={`chip ${!about ? 'on' : ''}`} onClick={() => { setAbout(''); setSecret(false); }}>Nadie</button>
+            {s.users.filter((u) => u.id !== s.uid).map((u) => <button key={u.id} className={`chip ${about === u.id ? 'on' : ''}`} onClick={() => setAbout(u.id)}>{u.name}</button>)}
+          </div>
+        </div>
+        {about && (
+          <div className="row card"><div className="grow"><div className="bold">Secreta</div><div className="dim">{s.userMap[about]?.name} no la verá hasta que se resuelva</div></div><Toggle on={secret} onChange={setSecret} /></div>
+        )}
+
+        <div className="field">
+          <label className="label">Se cierra</label>
+          <div className="scrollx">{presets.map(([l, t]) => <button key={l} className={`chip ${closes === t ? 'on' : ''}`} onClick={() => setCloses(t)}>{l}</button>)}</div>
+          <input type="datetime-local" style={{ marginTop: 8 }} value={toLocalInput(closes)} onChange={(e) => setCloses(new Date(e.target.value).getTime())} />
+        </div>
+
+        {preview.length > 0 && (
+          <div className="card col">
+            <div className="dim">Cuotas que pondrá la app{h.notes ? ' (con el historial)' : ' (sin historial: todas iguales)'}</div>
+            <div className="chips">{preview.map((o) => <span key={o.id} className="chip">{o.label} <b className="gold">{fmtOdds(o.odds)}</b></span>)}</div>
+          </div>
+        )}
+
+        <button className="btn primary block" disabled={busy} onClick={() => run(async () => {
+          const id = await createBet({ title, items, closesAt: closes, aboutUid: about || null, secret, templateId: ideaId });
+          go(`#/apuesta/${id}`);
+        }, 'Apuesta creada')}>Lanzar apuesta</button>
+      </div>
+    </>
+  );
+}
+
+export function CreateDuel() {
+  const s = useApp();
+  const { busy, run } = useAct();
+  const [opp, setOpp] = useState('');
+  const [partner, setPartner] = useState('');
+  const [two, setTwo] = useState(false);
+  const [statement, setStatement] = useState('');
+  const [amount, setAmount] = useState(100);
+  const presets = useMemo(() => closePresets(Date.now()), []);
+  const [closes, setCloses] = useState(presets[4][1]);
+  const others = s.users.filter((u) => u.id !== s.uid);
+  const bal = balanceOf(s, s.uid!);
+  return (
+    <>
+      <Top title="Retar a alguien" backBtn />
+      <div className="page">
+        <Seg value={two ? '2' : '1'} onChange={(v) => setTwo(v === '2')} options={[['1', '1 contra 1'], ['2', '2 contra 1']]} />
+        <div className="field">
+          <label className="label">Rival</label>
+          <div className="grid3">
+            {others.map((u) => {
+              const immune = u.immuneUntil && u.immuneUntil > Date.now();
+              return (
+                <button key={u.id} className={`opt ${opp === u.id ? 'on' : ''}`} style={{ flexDirection: 'column', gap: 4 }} disabled={!!immune || partner === u.id} onClick={() => setOpp(u.id)}>
+                  <Avatar u={u} size="sm" /><Name u={u} />{immune && <span className="tiny">🛡️ inmune</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        {two && (
+          <div className="field">
+            <label className="label">Tu compañero (pone la mitad)</label>
+            <div className="scrollx">{others.filter((u) => u.id !== opp).map((u) => <button key={u.id} className={`chip ${partner === u.id ? 'on' : ''}`} onClick={() => setPartner(u.id)}>{u.name}</button>)}</div>
+          </div>
+        )}
+        <div className="field"><label className="label">El reto</label><textarea value={statement} onChange={(e) => setStatement(e.target.value)} placeholder="Te apuesto a que no sacas un 7 en el examen" /></div>
+        <div className="field"><label className="label">Cuánto pone cada lado</label><AmountInput value={amount} onChange={setAmount} max={two ? bal * 2 : bal} quick={[50, 100, 200, 300]} /></div>
+        <div className="field">
+          <label className="label">Hasta cuándo pueden apostar los demás</label>
+          <div className="scrollx">{presets.map(([l, t]) => <button key={l} className={`chip ${closes === t ? 'on' : ''}`} onClick={() => setCloses(t)}>{l}</button>)}</div>
+        </div>
+        <div className="notice">Tus monedas quedan bloqueadas hasta que se resuelva. Si tu rival se raja, te las devuelve la app y queda en su perfil.</div>
+        <button className="btn primary block" disabled={busy || !opp || (two && !partner)} onClick={() => run(async () => {
+          const id = await createDuel({ opponent: opp, partner: two ? partner : null, amount, statement, closesAt: closes });
+          go(`#/apuesta/${id}`);
+        }, 'Reto enviado')}>⚔️ Retar</button>
+      </div>
+    </>
+  );
+}

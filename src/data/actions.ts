@@ -1,0 +1,1002 @@
+import { backend, inc, newId, push, type Tx } from './backend';
+import { live, type State } from './store';
+import { ECO, buildOptions, maxStakeFor, payoutFor, probsFromHistory, oddsFor } from '../lib/economy';
+import { DAY, HOUR, dayId, dayNumber, madrid, madridTime, seasonId, weekId, prevSeasonId, seasonName } from '../lib/time';
+import { distanceM } from '../lib/geo';
+import { seeded, shuffle, pick } from '../lib/rand';
+import { QUEDADA_TEMPLATES, CANCIONES, type OptSpec, type Template } from '../content/plantillas';
+import { SHOP, NAME_COLORS, type ShopItem } from '../content/tienda';
+import { PRED_BANK } from '../content/predicciones';
+import type { Bet, Match, Option, Purchase, Quedada, Stake, User, Wallet, GeoRound, PredWeek, Stock } from '../types';
+import { demoMode } from '../firebase';
+
+const S = (): State => live.s!;
+const me = () => S().uid!;
+export const wid = (season: string, uid: string) => `${season}_${uid}`;
+
+export class UserError extends Error {}
+const fail = (m: string): never => { throw new UserError(m); };
+
+/* ---------------- Personas ---------------- */
+
+export function nameOf(u?: User | null, now = Date.now()) {
+  if (!u) return '¿?';
+  if (u.nickname && u.nickname.until > now) return u.nickname.text;
+  return u.name;
+}
+export function nameById(uid?: string | null) { return uid ? nameOf(S().userMap[uid]) : '¿?'; }
+export function emojiOf(u?: User | null, now = Date.now()) {
+  if (!u) return '❔';
+  if (u.photoUntil && u.photoUntil.until > now) return u.photoUntil.emoji;
+  return u.emoji || '🙂';
+}
+
+/* ---------------- Ranking ---------------- */
+
+export function walletOf(s: State, uid: string): Wallet | undefined {
+  return s.wallets.find((w) => w.uid === uid);
+}
+export function balanceOf(s: State, uid: string) {
+  return walletOf(s, uid)?.balance ?? ECO.startBalance;
+}
+export function priceOf(s: State, uid: string) {
+  return s.stocks.find((x) => x.id === uid)?.price ?? ECO.stockStart;
+}
+export function portfolioOf(s: State, uid: string) {
+  return s.holdings.filter((h) => h.uid === uid && h.qty > 0).reduce((a, h) => a + h.qty * priceOf(s, h.target), 0);
+}
+export function ranking(s: State) {
+  return s.users
+    .map((u) => {
+      const balance = balanceOf(s, u.id);
+      const stocks = portfolioOf(s, u.id);
+      const inPlay = s.stakes.filter((x) => x.uid === u.id && !x.settled && x.season === s.season).reduce((a, x) => a + x.amount, 0);
+      return { uid: u.id, balance, stocks, inPlay, total: balance + stocks + inPlay };
+    })
+    .sort((a, b) => b.total - a.total);
+}
+export function isLast(s: State, uid: string) {
+  const r = ranking(s);
+  return r.length > 1 && r[r.length - 1].uid === uid;
+}
+
+/* ---------------- Avisos y muro ---------------- */
+
+export async function feedAdd(text: string, kind: string, extra: Record<string, any> = {}) {
+  await backend.set('feed', newId(), { at: Date.now(), uid: me(), text, kind, ...extra });
+}
+
+/** Deja el aviso en la cola; lo manda al móvil el proceso automático de GitHub. */
+export async function notify(to: string[] | 'all', cat: string, title: string, body: string, url = '') {
+  if (demoMode) return;
+  const list = to === 'all' ? S().users.map((u) => u.id) : to;
+  const rec = list.filter((u) => u !== me());
+  if (!rec.length) return;
+  await backend.set('outbox', newId(), { at: Date.now(), to: rec, cat, title, body, url });
+}
+
+/* ---------------- Monedas ---------------- */
+
+async function readWallets(t: Tx, season: string, uids: string[]) {
+  const out: Record<string, any> = {};
+  for (const u of [...new Set(uids)]) out[u] = await t.get('wallets', wid(season, u));
+  return out;
+}
+function credit(t: Tx, season: string, wallets: Record<string, any>, uid: string, amount: number) {
+  if (!amount) return;
+  if (wallets[uid]) t.update('wallets', wid(season, uid), { balance: inc(amount) });
+  else {
+    wallets[uid] = { uid, season, balance: ECO.startBalance + amount };
+    t.set('wallets', wid(season, uid), wallets[uid]);
+  }
+}
+
+export async function claimDaily() {
+  const s = S();
+  const uid = me();
+  const today = dayId();
+  const week = weekId();
+  return backend.tx(async (t) => {
+    const w = await t.get('wallets', wid(s.season, uid));
+    let bonus = 0;
+    const patch: any = {};
+    if (!w || w.lastDaily !== today) { bonus += ECO.daily; patch.lastDaily = today; }
+    if (!w || w.lastWeekly !== week) { bonus += ECO.weekly; patch.lastWeekly = week; }
+    if (!w) {
+      t.set('wallets', wid(s.season, uid), { uid, season: s.season, balance: ECO.startBalance + bonus, ...patch });
+      return bonus;
+    }
+    if (bonus) t.update('wallets', wid(s.season, uid), { ...patch, balance: inc(bonus) });
+    return bonus;
+  });
+}
+
+/* ---------------- Apuestas ---------------- */
+
+export function optionItems(spec: OptSpec, people: string[], withNobody = false) {
+  if (spec === 'yesno') return [{ id: 'si', label: 'Sí' }, { id: 'no', label: 'No' }];
+  if (spec === 'people') {
+    const items = people.map((u) => ({ id: u, label: nameById(u) }));
+    return withNobody ? [...items, { id: 'nadie', label: 'Nadie' }] : items;
+  }
+  return spec.map((label, i) => ({ id: `o${i}`, label }));
+}
+
+export type NewBet = {
+  title: string;
+  items: { id: string; label: string }[];
+  kind?: Bet['kind'];
+  closesAt: number;
+  aboutUid?: string | null;
+  secret?: boolean;
+  templateId?: string | null;
+  quedadaId?: string | null;
+  maxStake?: number | null;
+  freePrize?: number;
+  margin?: number;
+  probs?: number[];
+  id?: string;
+};
+
+export function historyProbs(templateId: string | null | undefined, ids: string[]) {
+  const h = templateId ? S().history[templateId] : null;
+  const counts: Record<string, number> = {};
+  let total = 0;
+  if (h) for (const id of ids) { counts[id] = h[`c_${id}`] || 0; total += counts[id]; }
+  const probs = probsFromHistory(ids, counts);
+  const notes = total > 0 ? ids.map((id) => `${counts[id]} de ${h!.total || total}`) : undefined;
+  return { probs, notes };
+}
+
+export async function createBet(nb: NewBet) {
+  const s = S();
+  if (!nb.title.trim()) fail('Escribe de qué va la apuesta');
+  if (nb.items.length < 2) fail('Hacen falta al menos 2 opciones');
+  if (nb.closesAt <= Date.now() + 60000) fail('La apuesta tiene que cerrar dentro de más de un minuto');
+  const ids = nb.items.map((i) => i.id);
+  const h = nb.probs ? { probs: nb.probs, notes: undefined } : historyProbs(nb.templateId, ids);
+  const options = buildOptions(nb.items, h.probs, nb.margin ?? ECO.margin, h.notes);
+  const id = nb.id ?? newId();
+  const bet: Omit<Bet, 'id'> = {
+    season: seasonId(),
+    kind: nb.kind ?? 'normal',
+    title: nb.title.trim(),
+    options,
+    creator: me(),
+    createdAt: Date.now(),
+    closesAt: nb.closesAt,
+    status: 'open',
+    aboutUid: nb.aboutUid ?? null,
+    secret: !!nb.secret,
+    templateId: nb.templateId ?? null,
+    quedadaId: nb.quedadaId ?? null,
+    maxStake: nb.maxStake ?? null,
+    freePrize: nb.freePrize ?? 0,
+    proposals: [],
+    votes: {},
+  };
+  await backend.set('bets', id, bet);
+  const to = s.users.map((u) => u.id).filter((u) => !(bet.secret && u === bet.aboutUid));
+  await notify(to, bet.kind === 'quedada' || bet.kind === 'votacion' ? 'quedada' : 'apuestas', 'Nueva apuesta', bet.title, `#/apuesta/${id}`);
+  return id;
+}
+
+export function betIsOpen(b: Bet, now = Date.now()) {
+  return b.status === 'open' && now < b.closesAt;
+}
+
+export function visibleTo(b: Bet, uid: string) {
+  return !(b.secret && b.aboutUid === uid && b.status !== 'resolved');
+}
+
+export function myQuedada(s: State, uid = s.uid!) {
+  return s.quedadas.find((q) => q.members.includes(uid) && Date.now() - q.startedAt < 12 * HOUR) ?? null;
+}
+
+export async function placeStake(betId: string, optionId: string, amount: number, free = false) {
+  const s = S();
+  const uid = me();
+  const b0 = s.bets.find((b) => b.id === betId);
+  if (!b0) fail('No encuentro la apuesta');
+  const bet = b0!;
+  if (bet.aboutUid === uid) fail('No puedes apostar sobre ti mismo');
+  if (optionId === uid) fail('No puedes apostar a tu favor ni en tu contra');
+  if (bet.kind === 'duel' && bet.duel?.participants[uid]) fail('Estás en el duelo: no puedes apostar como espectador');
+  if (bet.kind === 'quedada' || bet.kind === 'votacion') {
+    const q = s.quedadas.find((x) => x.id === bet.quedadaId);
+    if (!q || !q.members.includes(uid)) fail('Solo pueden jugar los que están en la quedada. Únete desde «Quedada».');
+  }
+  const opt = bet.options.find((o) => o.id === optionId);
+  if (!opt) fail('Opción no válida');
+  amount = Math.floor(amount);
+  if (!free && amount <= 0) fail('Pon una cantidad');
+  const stakeId = free ? `${betId}_${uid}_free` : `${betId}_${uid}`;
+  await backend.tx(async (t) => {
+    const b = (await t.get('bets', betId)) as Bet | null;
+    if (!b || !betIsOpen(b)) fail('La apuesta ya está cerrada');
+    if (await t.get('stakes', stakeId)) fail(free ? 'Ya has hecho tu pronóstico' : 'Ya has apostado en esta');
+    const w = await t.get('wallets', wid(s.season, uid));
+    const bal = w?.balance ?? ECO.startBalance;
+    if (!free) {
+      if (amount > bal) fail('No tienes tantas monedas');
+      const max = maxStakeFor(opt!.odds, b!.kind === 'duel' ? ECO.spectatorMax : b!.maxStake);
+      if (max != null && amount > max) fail(`En esta el máximo es ${max}`);
+      if (w) t.update('wallets', wid(s.season, uid), { balance: inc(-amount) });
+      else t.set('wallets', wid(s.season, uid), { uid, season: s.season, balance: ECO.startBalance - amount });
+    }
+    const st: Omit<Stake, 'id'> = { season: b!.season, betId, uid, optionId, amount: free ? 0 : amount, odds: opt!.odds, free, createdAt: Date.now() };
+    t.set('stakes', stakeId, st);
+  });
+}
+
+/** Reparte una apuesta (también duelos). Solo se ejecuta una vez. */
+export async function settleBet(betId: string, optionId: string, how: string) {
+  const s = S();
+  const stakes = s.stakes.filter((x) => x.betId === betId && !x.settled);
+  const lastUid = ranking(s);
+  const last = lastUid.length > 1 ? lastUid[lastUid.length - 1].uid : null;
+  let winners: string[] = [];
+  const done = await backend.tx(async (t) => {
+    const b = (await t.get('bets', betId)) as Bet | null;
+    if (!b || b.status === 'resolved' || b.status === 'cancelled' || b.status === 'rejected') return false;
+    const season = s.season;
+    const credits: Record<string, number> = {};
+    const stakeUpd: [string, any][] = [];
+    for (const st of stakes) {
+      let pay = 0;
+      if (st.optionId === optionId) {
+        pay = st.free ? (b.freePrize || ECO.freePrize) * ((st as any).double ? 2 : 1) : payoutFor(st.amount, st.odds, st.uid === last);
+      }
+      credits[st.uid] = (credits[st.uid] || 0) + pay;
+      stakeUpd.push([st.id, { settled: true, payout: pay, settledAt: Date.now(), won: st.optionId === optionId }]);
+    }
+    if (b.kind === 'duel' && b.duel) {
+      const parts = Object.entries(b.duel.participants);
+      const pot = parts.reduce((a, [, p]) => a + (p.paid ? p.amount : 0), 0);
+      const side = optionId as 'A' | 'B';
+      const winSide = parts.filter(([, p]) => p.side === side && p.paid);
+      const winTotal = winSide.reduce((a, [, p]) => a + p.amount, 0) || 1;
+      for (const [u, p] of winSide) {
+        const gross = Math.round((pot * p.amount) / winTotal);
+        const profit = gross - p.amount;
+        credits[u] = (credits[u] || 0) + gross + (u === last && profit > 0 ? Math.round(profit * ECO.rescue) : 0);
+      }
+      winners = winSide.map(([u]) => u);
+    }
+    const ws = await readWallets(t, season, Object.keys(credits));
+    const hist = b.templateId ? await t.get('history', b.templateId) : null;
+    t.update('bets', betId, { status: 'resolved', result: optionId, resolvedAt: Date.now(), resolvedHow: how });
+    for (const [id, patch] of stakeUpd) t.update('stakes', id, patch);
+    for (const [u, amt] of Object.entries(credits)) credit(t, season, ws, u, amt);
+    if (b.templateId) {
+      if (hist) t.update('history', b.templateId, { [`c_${optionId}`]: inc(1), total: inc(1) });
+      else t.set('history', b.templateId, { [`c_${optionId}`]: 1, total: 1 });
+    }
+    return true;
+  });
+  if (!done) return;
+  const bet = s.bets.find((b) => b.id === betId)!;
+  const opt = bet.options.find((o) => o.id === optionId);
+  const who = [...new Set([...stakes.map((x) => x.uid), ...(bet.duel ? Object.keys(bet.duel.participants) : [])])];
+  const text = bet.kind === 'duel' ? `Duelo resuelto: ${bet.duel?.statement}. Gana ${winners.map(nameById).join(' y ')}` : `Resuelta: ${bet.title} → ${opt?.label}`;
+  await feedAdd(text, 'resultado', { betId });
+  await notify(who, 'resultados', 'Apuesta resuelta', text, `#/apuesta/${betId}`);
+}
+
+function duelSideOf(b: Bet, uid: string) { return b.duel?.participants[uid]?.side ?? null; }
+
+/** ¿Basta con las confirmaciones para dar el resultado por bueno? */
+export function proposalAccepted(b: Bet, p: { by: string; confirms: string[] }) {
+  if (b.kind === 'duel' && b.duel) {
+    const side = duelSideOf(b, p.by);
+    if (p.confirms.some((c) => side && duelSideOf(b, c) && duelSideOf(b, c) !== side)) return true;
+    return p.confirms.filter((c) => !b.duel!.participants[c]).length >= 2;
+  }
+  return p.confirms.length >= ECO.confirmsNeeded;
+}
+
+export async function proposeResult(b: Bet, optionId: string) {
+  const uid = me();
+  if (b.status === 'resolved') return;
+  if (Date.now() < b.closesAt && b.kind !== 'duel' && b.kind !== 'reto') fail('Todavía está abierta: espera a que cierre');
+  const props = b.proposals ?? [];
+  const same = props.findIndex((p) => p.optionId === optionId);
+  if (same >= 0) return confirmResult(b, same);
+  const next = [...props, { optionId, by: uid, at: Date.now(), confirms: [] }];
+  const patch: any = { proposals: next };
+  if (props.length > 0 && b.status !== 'voting') { patch.status = 'voting'; patch.votingSince = Date.now(); }
+  await backend.update('bets', b.id, patch);
+  const who = b.kind === 'duel' ? Object.keys(b.duel?.participants ?? {}) : 'all';
+  await notify(who as any, 'resultados', 'Resultado propuesto', `${b.title}: ${b.options.find((o) => o.id === optionId)?.label}. ¿Lo confirmas?`, `#/apuesta/${b.id}`);
+}
+
+export async function confirmResult(b: Bet, idx: number) {
+  const uid = me();
+  const props = [...(b.proposals ?? [])];
+  const p = props[idx];
+  if (!p) return;
+  if (p.by === uid) fail('No puedes confirmar tu propio resultado');
+  if (p.confirms.includes(uid)) fail('Ya lo has confirmado');
+  props[idx] = { ...p, confirms: [...p.confirms, uid] };
+  await backend.update('bets', b.id, { proposals: props });
+  if (proposalAccepted(b, props[idx]) && props.length === 1) await settleBet(b.id, p.optionId, 'confirmado');
+}
+
+export function canVote(b: Bet, now = Date.now()) {
+  if (b.status === 'resolved' || b.status === 'cancelled' || b.status === 'rejected' || b.status === 'pending') return false;
+  if (b.kind === 'votacion') return false;
+  if (b.status === 'voting') return true;
+  const first = b.proposals?.[0]?.at;
+  const since = first ?? b.closesAt;
+  return now > b.closesAt && now - since > ECO.voteAfterHours * HOUR;
+}
+
+export async function voteResult(b: Bet, optionId: string) {
+  const uid = me();
+  const votes = { ...(b.votes ?? {}), [uid]: optionId };
+  const patch: any = { [`votes.${uid}`]: optionId };
+  if (b.status !== 'voting') { patch.status = 'voting'; patch.votingSince = Date.now(); }
+  await backend.update('bets', b.id, patch);
+  const n = S().users.length;
+  const count = Object.values(votes).filter((v) => v === optionId).length;
+  if (count > n / 2) await settleBet(b.id, optionId, 'votación');
+}
+
+export async function closeVote(b: Bet) {
+  const votes = Object.values(b.votes ?? {});
+  if (!votes.length) fail('Nadie ha votado todavía');
+  const n = S().users.length;
+  if (votes.length < n && Date.now() - (b.votingSince ?? 0) < 24 * HOUR) fail('La votación se puede cerrar a las 24 horas o cuando hayan votado todos');
+  const counts: Record<string, number> = {};
+  votes.forEach((v) => (counts[v] = (counts[v] || 0) + 1));
+  const max = Math.max(...Object.values(counts));
+  const top = Object.keys(counts).filter((k) => counts[k] === max);
+  const win = top.length === 1 ? top[0] : pick(top, seeded(b.id));
+  await settleBet(b.id, win, 'votación');
+}
+
+export async function roundVote(b: Bet, target: string) {
+  const uid = me();
+  const q = S().quedadas.find((x) => x.id === b.quedadaId);
+  if (!q?.members.includes(uid)) fail('Solo votan los que están en la quedada');
+  if (Date.now() > b.closesAt) fail('La votación ya ha cerrado');
+  await backend.update('bets', b.id, { [`roundVotes.${uid}`]: target });
+}
+
+export async function finishRound(b: Bet) {
+  if (Date.now() < b.closesAt) fail('Todavía se está votando');
+  const votes = Object.values(b.roundVotes ?? {});
+  if (!votes.length) fail('Nadie ha votado');
+  const counts: Record<string, number> = {};
+  votes.forEach((v) => (counts[v] = (counts[v] || 0) + 1));
+  const max = Math.max(...Object.values(counts));
+  const top = Object.keys(counts).filter((k) => counts[k] === max);
+  const win = top.length === 1 ? top[0] : pick(top, seeded(b.id));
+  await settleBet(b.id, win, 'votación de la ronda');
+}
+
+export async function cancelBet(b: Bet) {
+  const s = S();
+  const uid = me();
+  const stakes = s.stakes.filter((x) => x.betId === b.id && !x.settled);
+  const isAdmin = !!s.me?.isAdmin;
+  if (b.creator !== uid && !isAdmin) fail('Solo la puede anular quien la creó');
+  if (stakes.some((x) => x.amount > 0) && !isAdmin) fail('Ya hay monedas apostadas: solo Alvaro puede anularla');
+  await backend.tx(async (t) => {
+    const ws = await readWallets(t, s.season, stakes.map((x) => x.uid));
+    t.update('bets', b.id, { status: 'cancelled' });
+    for (const st of stakes) {
+      t.update('stakes', st.id, { settled: true, payout: st.amount, refunded: true });
+      credit(t, s.season, ws, st.uid, st.amount);
+    }
+  });
+  await feedAdd(`Anulada: ${b.title}`, 'anulada', { betId: b.id });
+}
+
+/* ---------------- Duelos ---------------- */
+
+export async function createDuel(o: { opponent: string; partner?: string | null; amount: number; statement: string; closesAt: number }) {
+  const s = S();
+  const uid = me();
+  const opp = s.userMap[o.opponent];
+  if (!opp) fail('Elige rival');
+  if (opp.immuneUntil && opp.immuneUntil > Date.now()) fail(`${nameOf(opp)} tiene inmunidad: no se le puede retar esta semana`);
+  if (o.partner === o.opponent) fail('Tu compañero no puede ser el rival');
+  const amount = Math.floor(o.amount);
+  if (amount < 10) fail('El mínimo son 10 monedas');
+  if (!o.statement.trim()) fail('Escribe el reto');
+  const myPart = o.partner ? Math.ceil(amount / 2) : amount;
+  const participants: Record<string, any> = { [uid]: { side: 'A', amount: myPart, accepted: true, paid: true } };
+  if (o.partner) participants[o.partner] = { side: 'A', amount: amount - myPart, accepted: false, paid: false };
+  participants[o.opponent] = { side: 'B', amount, accepted: false, paid: false };
+  const aName = o.partner ? `${nameById(uid)} y ${nameById(o.partner)}` : nameById(uid);
+  const id = newId();
+  const options: Option[] = buildOptions([{ id: 'A', label: `Gana ${aName}` }, { id: 'B', label: `Gana ${nameOf(opp)}` }], [0.5, 0.5], ECO.spectatorMargin);
+  await backend.tx(async (t) => {
+    const w = await t.get('wallets', wid(s.season, uid));
+    const bal = w?.balance ?? ECO.startBalance;
+    if (myPart > bal) fail('No tienes tantas monedas');
+    if (w) t.update('wallets', wid(s.season, uid), { balance: inc(-myPart) });
+    else t.set('wallets', wid(s.season, uid), { uid, season: s.season, balance: ECO.startBalance - myPart });
+    const bet: Omit<Bet, 'id'> = {
+      season: s.season, kind: 'duel', title: o.statement.trim(), options, creator: uid, createdAt: Date.now(), closesAt: o.closesAt,
+      status: 'pending', proposals: [], votes: {}, maxStake: ECO.spectatorMax,
+      duel: { statement: o.statement.trim(), participants, counter: null, rejectedBy: null },
+    };
+    t.set('bets', id, bet);
+  });
+  await notify([o.opponent, ...(o.partner ? [o.partner] : [])], 'retos', `${nameById(uid)} te reta`, `${o.statement} · ${amount} monedas`, `#/apuesta/${id}`);
+  return id;
+}
+
+export async function duelAccept(b: Bet) {
+  const s = S();
+  const uid = me();
+  await backend.tx(async (t) => {
+    const bet = (await t.get('bets', b.id)) as Bet;
+    const p = bet.duel?.participants[uid];
+    if (!p || p.accepted) fail('No tienes nada que aceptar');
+    if (bet.status !== 'pending') fail('Este duelo ya no está pendiente');
+    if (bet.duel?.counter) fail('Hay una contraoferta pendiente');
+    const w = await t.get('wallets', wid(s.season, uid));
+    const bal = w?.balance ?? ECO.startBalance;
+    if (p!.amount > bal) fail('No tienes tantas monedas');
+    if (w) t.update('wallets', wid(s.season, uid), { balance: inc(-p!.amount) });
+    else t.set('wallets', wid(s.season, uid), { uid, season: s.season, balance: ECO.startBalance - p!.amount });
+    const parts = { ...bet.duel!.participants, [uid]: { ...p!, accepted: true, paid: true } };
+    const all = Object.values(parts).every((x) => x.accepted);
+    t.update('bets', b.id, { 'duel.participants': parts, ...(all ? { status: 'open' } : {}) } as any);
+  });
+  await feedAdd(`${nameById(uid)} acepta el duelo: ${b.duel?.statement}`, 'duelo', { betId: b.id });
+  await notify(Object.keys(b.duel?.participants ?? {}), 'retos', 'Duelo aceptado', `${nameById(uid)} acepta: ${b.duel?.statement}`, `#/apuesta/${b.id}`);
+}
+
+export async function duelReject(b: Bet, useUnduel?: Purchase | null) {
+  const s = S();
+  const uid = me();
+  const parts = b.duel?.participants ?? {};
+  if (!parts[uid]) fail('No estás en este duelo');
+  const isCreator = b.creator === uid;
+  await backend.tx(async (t) => {
+    const bet = (await t.get('bets', b.id)) as Bet;
+    if (bet.status !== 'pending' && !(useUnduel && bet.status === 'open')) fail('Ya no se puede rechazar');
+    const paid = Object.entries(bet.duel!.participants).filter(([, p]) => p.paid);
+    const ws = await readWallets(t, s.season, paid.map(([u]) => u));
+    for (const [u, p] of paid) credit(t, s.season, ws, u, p.amount);
+    t.update('bets', b.id, { status: isCreator ? 'cancelled' : 'rejected', 'duel.rejectedBy': isCreator || useUnduel ? null : uid } as any);
+    if (useUnduel) t.update('purchases', useUnduel.id, { usedAt: Date.now(), note: b.id });
+  });
+  if (!isCreator && !useUnduel) await feedAdd(`${nameById(uid)} se ha rajado: ${b.duel?.statement}`, 'rajado', { betId: b.id });
+  await notify(Object.keys(parts), 'retos', isCreator ? 'Duelo retirado' : 'Duelo rechazado', b.duel?.statement ?? '', `#/apuesta/${b.id}`);
+}
+
+export async function duelCounter(b: Bet, amount: number) {
+  const uid = me();
+  if (b.duel?.participants[uid]?.side !== 'B') fail('Solo el retado puede contraofertar');
+  if (Object.keys(b.duel!.participants).length > 2) fail('En los 2 contra 1 no hay contraoferta');
+  amount = Math.floor(amount);
+  if (amount < 10) fail('El mínimo son 10 monedas');
+  await backend.update('bets', b.id, { 'duel.counter': { by: uid, amount } });
+  await notify([b.creator], 'retos', 'Contraoferta', `${nameById(uid)} propone ${amount} monedas: ${b.duel?.statement}`, `#/apuesta/${b.id}`);
+}
+
+export async function duelAcceptCounter(b: Bet) {
+  const s = S();
+  const uid = me();
+  const c = b.duel?.counter;
+  if (!c || b.creator !== uid) fail('No hay contraoferta');
+  await backend.tx(async (t) => {
+    const bet = (await t.get('bets', b.id)) as Bet;
+    const p = bet.duel!.participants[uid];
+    const diff = c!.amount - p.amount;
+    const w = await t.get('wallets', wid(s.season, uid));
+    if (diff > (w?.balance ?? ECO.startBalance)) fail('No tienes tantas monedas');
+    if (w) t.update('wallets', wid(s.season, uid), { balance: inc(-diff) });
+    else t.set('wallets', wid(s.season, uid), { uid, season: s.season, balance: ECO.startBalance - diff });
+    const parts: Record<string, any> = {};
+    for (const [u, x] of Object.entries(bet.duel!.participants)) parts[u] = { ...x, amount: c!.amount };
+    t.update('bets', b.id, { 'duel.participants': parts, 'duel.counter': null } as any);
+  });
+  await notify([c!.by], 'retos', 'Contraoferta aceptada', `Acepta tus ${c!.amount}. Te falta aceptar el duelo.`, `#/apuesta/${b.id}`);
+}
+
+/* ---------------- Quedadas ---------------- */
+
+export const QUEDADA_RADIUS = 300;
+
+export async function joinOrStartQuedada(pos: { lat: number; lng: number }) {
+  const s = S();
+  const uid = me();
+  const near = s.quedadas.find((q) => Date.now() - q.startedAt < 12 * HOUR && distanceM(q, pos) <= QUEDADA_RADIUS);
+  if (near) {
+    if (!near.members.includes(uid)) {
+      await backend.update('quedadas', near.id, { members: push(uid) });
+      await notify(near.members, 'quedada', 'Quedada', `${nameById(uid)} se ha unido`, '#/quedada');
+    }
+    return near.id;
+  }
+  const id = newId();
+  const q: Omit<Quedada, 'id'> = { day: dayId(), lat: pos.lat, lng: pos.lng, startedBy: uid, startedAt: Date.now(), members: [uid], launched: 0, extra: 0 };
+  await backend.set('quedadas', id, q);
+  const t = madrid();
+  if (t.wd === 5 || t.wd === 6 || ((t.wd === 6 || t.wd === 0) && t.h < 8)) {
+    // Viernes y sábados la app lanza sola la primera
+    const tpl = pick(QUEDADA_TEMPLATES.filter((x) => x.opts === 'yesno'));
+    try { await launchTemplate({ id, ...q }, tpl); } catch (e) { console.warn(e); }
+  }
+  await feedAdd(`${nameById(uid)} ha empezado una quedada`, 'quedada');
+  await notify('all', 'quedada', 'Quedada en marcha', `${nameById(uid)} ha abierto la quedada. Únete desde la app si estás ahí.`, '#/quedada');
+  return id;
+}
+
+export function quedadaLeft(q: Quedada) {
+  return ECO.quedadaPerNight + (q.extra || 0) - q.launched;
+}
+
+export async function launchTemplate(q: Quedada, tpl: Template) {
+  const uid = me();
+  const counts = !tpl.votacion;
+  if (!q.members.includes(uid)) fail('Tienes que estar en la quedada');
+  if (counts && quedadaLeft(q) <= 0) fail(`Ya se han lanzado las ${ECO.quedadaPerNight} de esta noche`);
+  if (q.members.length < 2 && tpl.opts === 'people') fail('Hace falta que se unan más a la quedada');
+  const items = optionItems(tpl.opts, q.members, tpl.opts === 'people' && !tpl.votacion);
+  let title = tpl.title;
+  if (tpl.id === 'cancion') title = `¿Sonará esta noche en un bar «${pick(CANCIONES)}»?`;
+  const id = await createBet({
+    title, items, kind: tpl.votacion ? 'votacion' : 'quedada', closesAt: Date.now() + ECO.liveMinutes * 60000,
+    templateId: tpl.id, quedadaId: q.id, maxStake: ECO.quedadaMax, freePrize: ECO.freePrize,
+  });
+  if (counts) await backend.update('quedadas', q.id, { launched: inc(1) });
+  return id;
+}
+
+export function suggestedTemplates(q: Quedada) {
+  const rnd = seeded(q.id + q.launched);
+  return shuffle(QUEDADA_TEMPLATES.filter((t) => !t.votacion && (q.members.length >= 2 || t.opts !== 'people')), rnd).slice(0, 3);
+}
+
+/* ---------------- Porra ---------------- */
+
+export async function addMatch(m: { home: string; away: string; kickoff: number; jornada: string; probs?: { h: number; d: number; a: number } | null }) {
+  if (!m.home.trim() || !m.away.trim()) fail('Pon los dos equipos');
+  if (m.kickoff < Date.now()) fail('El partido tiene que ser en el futuro');
+  const id = newId();
+  const match: Omit<Match, 'id'> = { jornada: m.jornada, home: m.home.trim(), away: m.away.trim(), kickoff: m.kickoff, probs: m.probs ?? null, result: null, proposal: null, paid: false, source: 'manual' };
+  await backend.set('matches', id, match);
+  await createMatchBet({ id, ...match });
+  return id;
+}
+
+export async function createMatchBet(m: Match) {
+  const p = m.probs ?? { h: 0.45, d: 0.27, a: 0.28 };
+  const exists = await backend.get('bets', `m_${m.id}`);
+  if (exists) return;
+  await backend.set('bets', `m_${m.id}`, {
+    season: seasonId(m.kickoff), kind: 'match', title: `${m.home} - ${m.away}`, matchId: m.id,
+    options: buildOptions([{ id: '1', label: m.home }, { id: 'X', label: 'Empate' }, { id: '2', label: m.away }], [p.h, p.d, p.a]),
+    creator: me(), createdAt: Date.now(), closesAt: m.kickoff, status: 'open', proposals: [], votes: {}, maxStake: null, freePrize: 0,
+  });
+}
+
+export async function pickMatch(m: Match, p: '1' | 'X' | '2', hg: number | null, ag: number | null) {
+  if (Date.now() >= m.kickoff) fail('El partido ya ha empezado');
+  if (hg != null && ag != null) {
+    const real = hg > ag ? '1' : hg < ag ? '2' : 'X';
+    if (real !== p) fail('El resultado exacto no cuadra con tu 1X2');
+  }
+  await backend.set('picks', `${m.id}_${me()}`, { matchId: m.id, uid: me(), pick: p, hg, ag, at: Date.now(), season: seasonId(m.kickoff) });
+}
+
+export async function proposeScore(m: Match, hg: number, ag: number) {
+  const uid = me();
+  if (Date.now() < m.kickoff + 100 * 60000) fail('Espera a que termine el partido');
+  const pr = m.proposal;
+  if (pr && pr.hg === hg && pr.ag === ag && pr.by !== uid) {
+    await backend.update('matches', m.id, { result: { hg, ag }, 'proposal.confirms': push(uid) } as any);
+    await settleMatch(m.id);
+    return;
+  }
+  await backend.update('matches', m.id, { proposal: { hg, ag, by: uid, confirms: [] } });
+}
+
+export async function settleMatch(matchId: string) {
+  const s = S();
+  const picks = s.picks.filter((p) => p.matchId === matchId);
+  const last = ranking(s).at(-1)?.uid;
+  const r = await backend.tx(async (t) => {
+    const m = (await t.get('matches', matchId)) as Match | null;
+    if (!m || m.paid || !m.result) return null;
+    const res = m.result.hg > m.result.ag ? '1' : m.result.hg < m.result.ag ? '2' : 'X';
+    const credits: Record<string, number> = {};
+    const upd: [string, any][] = [];
+    for (const p of picks) {
+      const exact = p.hg === m.result.hg && p.ag === m.result.ag;
+      const ok = p.pick === res;
+      let coins = exact ? ECO.porraCoinsExact : ok ? ECO.porraCoins1x2 : 0;
+      if (coins && p.uid === last) coins += Math.round(coins * ECO.rescue);
+      credits[p.uid] = coins;
+      upd.push([p.id, { points: exact ? 3 : ok ? 1 : 0, coins }]);
+    }
+    const ws = await readWallets(t, s.season, Object.keys(credits));
+    t.update('matches', matchId, { paid: true });
+    for (const [id, x] of upd) t.update('picks', id, x);
+    for (const [u, c] of Object.entries(credits)) credit(t, s.season, ws, u, c);
+    return res;
+  });
+  if (r) {
+    const bet = s.bets.find((b) => b.id === `m_${matchId}`);
+    if (bet && bet.status !== 'resolved') await settleBet(bet.id, r, 'resultado del partido');
+  }
+}
+
+/* ---------------- Tienda ---------------- */
+
+export async function buyItem(item: ShopItem) {
+  const s = S();
+  const uid = me();
+  await backend.tx(async (t) => {
+    const w = await t.get('wallets', wid(s.season, uid));
+    const bal = w?.balance ?? ECO.startBalance;
+    if (item.price > bal) fail('No te llega');
+    if (w) t.update('wallets', wid(s.season, uid), { balance: inc(-item.price) });
+    else t.set('wallets', wid(s.season, uid), { uid, season: s.season, balance: ECO.startBalance - item.price });
+    t.set('purchases', newId(), { uid, itemId: item.id, price: item.price, boughtAt: Date.now(), usedAt: null, target: null, note: null });
+  });
+  await feedAdd(`${nameById(uid)} ha comprado: ${item.name}`, 'tienda');
+}
+
+export async function usePurchase(p: Purchase, opts: { target?: string | null; text?: string | null; betId?: string | null; stakeId?: string | null; color?: string | null }) {
+  const s = S();
+  const uid = me();
+  const item = SHOP.find((i) => i.id === p.itemId)!;
+  if (p.usedAt) fail('Ya está usado');
+  if (item.target && !opts.target) fail('Elige a quién');
+  if (item.text && item.effect && !opts.text?.trim() && item.effect !== 'photo') fail('Escribe el texto');
+  const until = Date.now() + (item.days ?? 1) * DAY;
+  const t = opts.target ?? null;
+  switch (item.effect) {
+    case 'crown': await backend.update('users', uid, { crownUntil: until }); break;
+    case 'frame': await backend.update('users', uid, { frameUntil: until }); break;
+    case 'immune': await backend.update('users', uid, { immuneUntil: until }); break;
+    case 'nickname': await backend.update('users', t!, { nickname: { text: opts.text!.trim().slice(0, 24), until, by: uid } }); break;
+    case 'headline': await backend.update('users', t!, { headline: { text: opts.text!.trim().slice(0, 80), until, by: uid } }); break;
+    case 'nameColor': await backend.update('users', t!, { nameColor: { color: opts.color || pick(NAME_COLORS), until } }); break;
+    case 'photo': await backend.update('users', t!, { photoUntil: { emoji: (opts.text || '🤡').trim().slice(0, 4), until, by: uid } }); break;
+    case 'pin': await backend.set('meta', 'pin', { text: opts.text!.trim().slice(0, 140), by: uid, until }); break;
+    case 'extraQuedada': {
+      const q = myQuedada(s);
+      if (!q) fail('Tienes que estar en una quedada');
+      await backend.update('quedadas', q!.id, { extra: inc(1) });
+      break;
+    }
+    case 'freeDouble': {
+      const st = s.stakes.find((x) => x.id === opts.stakeId);
+      if (!st || !st.free || st.settled || st.uid !== uid) fail('Elige uno de tus pronósticos gratis sin resolver');
+      await backend.update('stakes', st!.id, { double: true });
+      break;
+    }
+    case 'insurance': {
+      const st = s.stakes.find((x) => x.id === opts.stakeId);
+      if (!st || st.uid !== uid || !st.settled || st.payout || st.amount <= 0 || (st as any).insured) fail('Elige una apuesta perdida');
+      await backend.tx(async (tx) => {
+        const ws = await readWallets(tx, s.season, [uid]);
+        credit(tx, s.season, ws, uid, Math.round(st!.amount / 2));
+        tx.update('stakes', st!.id, { insured: true });
+      });
+      break;
+    }
+    case 'peek': if (!opts.betId) fail('Elige la apuesta'); break;
+    case 'hint': case 'geoTurn': case 'unduel': break;
+    default: break;
+  }
+  await backend.update('purchases', p.id, { usedAt: Date.now(), target: t, note: opts.text ?? opts.betId ?? opts.stakeId ?? null });
+  const txt = `${nameById(uid)} usa «${item.name}»${t ? ` con ${nameById(t)}` : ''}${opts.text && item.effect !== 'pin' ? `: ${opts.text}` : ''}`;
+  await feedAdd(txt, 'canje');
+  await notify('all', 'tienda', item.real ? 'Premio del bote' : 'Privilegio canjeado', txt, '#/tienda');
+}
+
+export function unusedPurchase(s: State, itemId: string) {
+  return s.purchases.find((p) => p.uid === s.uid && p.itemId === itemId && !p.usedAt) ?? null;
+}
+
+/* ---------------- Juegos ---------------- */
+
+export async function earnGame(game: string, day: string, score: number, coins: number, detail: any = null) {
+  const s = S();
+  const uid = me();
+  const id = `${game}_${day}_${uid}`;
+  const last = isLast(s, uid);
+  return backend.tx(async (t) => {
+    if (await t.get('games', id)) fail('Ya has jugado hoy');
+    const w = await t.get('wallets', wid(s.season, uid));
+    const today = dayId();
+    const earned = w?.gamesDay === today ? w.gamesEarned || 0 : 0;
+    let give = Math.max(0, Math.min(Math.round(coins), ECO.gamesDailyCap - earned));
+    if (last && give > 0) give += Math.round(give * ECO.rescue);
+    t.set('games', id, { game, day, uid, score, coins: give, at: Date.now(), season: s.season, detail });
+    const patch = { gamesDay: today, gamesEarned: earned + give };
+    if (w) t.update('wallets', wid(s.season, uid), { ...patch, balance: inc(give) });
+    else t.set('wallets', wid(s.season, uid), { uid, season: s.season, balance: ECO.startBalance + give, ...patch });
+    return give;
+  });
+}
+
+export function geoAuthorFor(s: State, day: string) {
+  const order = [...s.users].sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0) || a.id.localeCompare(b.id));
+  if (!order.length) return null;
+  return order[dayNumber(madridTime(day, 12)) % order.length].id;
+}
+
+export function canUploadGeo(s: State) {
+  const today = s.today;
+  if (s.geoRounds.some((r) => r.day === today)) return { ok: false, why: 'Hoy ya hay foto' };
+  if (geoAuthorFor(s, today) === s.uid) return { ok: true, why: 'Te toca hoy' };
+  if (madrid().h >= 14) return { ok: true, why: 'Nadie ha subido la de hoy: puede subirla cualquiera' };
+  if (unusedPurchase(s, 'geoTurn')) return { ok: true, why: 'Tienes el privilegio de subirla fuera de turno', usesTurn: true };
+  return { ok: false, why: `Hoy le toca a ${nameById(geoAuthorFor(s, today))}. Si no la sube antes de las 14:00, puede cualquiera.` };
+}
+
+export async function uploadGeo(r: { photo: string; lat: number; lng: number; date: string; phrase: string }) {
+  const s = S();
+  const c = canUploadGeo(s);
+  if (!c.ok) fail(c.why);
+  const day = dayId();
+  const round: Omit<GeoRound, 'id'> = { day, author: me(), photo: r.photo, phrase: r.phrase.trim(), answer: { lat: r.lat, lng: r.lng, date: r.date }, createdAt: Date.now(), closesAt: Date.now() + 24 * HOUR, paid: false };
+  await backend.set('geo', day, round);
+  if ((c as any).usesTurn) { const p = unusedPurchase(s, 'geoTurn'); if (p) await backend.update('purchases', p.id, { usedAt: Date.now() }); }
+  await notify('all', 'geo', 'Dónde y cuándo', `Nueva foto de ${nameById(me())}. Tienes 24 horas.`, '#/juego/geo');
+}
+
+export function geoPlaceScore(m: number) {
+  return Math.round(5000 * Math.max(0, 1 - Math.log10(1 + m / 50) / Math.log10(1 + 2e7 / 50)));
+}
+export function geoDateScore(days: number) {
+  return Math.round(5000 * Math.max(0, 1 - Math.log10(1 + days) / Math.log10(1 + 3650)));
+}
+
+export async function guessGeo(r: GeoRound, g: { lat: number; lng: number; date: string }) {
+  const uid = me();
+  if (r.author === uid) fail('Es tu foto');
+  if (Date.now() > r.closesAt) fail('La ronda ya ha cerrado');
+  const dist = distanceM(r.answer, g);
+  const days = Math.round(Math.abs(Date.parse(g.date) - Date.parse(r.answer.date)) / DAY);
+  const score = geoPlaceScore(dist) + geoDateScore(days);
+  const id = `${r.id}_${uid}`;
+  if (await backend.get('geoGuesses', id)) fail('Ya has jugado esta');
+  await backend.set('geoGuesses', id, { round: r.id, uid, lat: g.lat, lng: g.lng, date: g.date, dist, days, score, at: Date.now() });
+  const coins = await earnGame('geo', r.day, score, (score / 10000) * 60, { dist, days });
+  return { dist, days, score, coins };
+}
+
+export async function settleGeoAuthor(r: GeoRound) {
+  const s = S();
+  if (r.paid || Date.now() < r.closesAt) return;
+  const guesses = s.geoGuesses.filter((g) => g.round === r.id);
+  const best = guesses.reduce((a, g) => Math.max(a, g.score), 0);
+  const coins = guesses.length ? Math.round((1 - best / 10000) * 60) : 0;
+  await backend.tx(async (t) => {
+    const cur = (await t.get('geo', r.id)) as GeoRound | null;
+    if (!cur || cur.paid) return;
+    const ws = await readWallets(t, s.season, [r.author]);
+    t.update('geo', r.id, { paid: true, authorCoins: coins });
+    credit(t, s.season, ws, r.author, coins);
+  });
+}
+
+/* Sorpresa: hora al azar del día (la misma para todos). */
+export function surpriseTime(day: string) {
+  const rnd = seeded(`sorpresa-${day}`);
+  const h = 10 + Math.floor(rnd() * 13);
+  const m = Math.floor(rnd() * 60);
+  return madridTime(day, h, m);
+}
+export function surpriseStart(s: State, day = s.today) {
+  const sent = s.meta[`sorpresa_${day}`]?.sentAt as number | undefined;
+  return sent ?? surpriseTime(day);
+}
+export async function clickSurprise() {
+  const s = S();
+  const start = surpriseStart(s);
+  const delay = Date.now() - start;
+  if (delay < 0) fail('Todavía no ha sonado');
+  if (delay > HOUR) fail('Ya ha pasado más de una hora');
+  const first = !s.games.some((g) => g.game === 'sorpresa' && g.day === s.today);
+  const coins = Math.round(40 * (1 - delay / HOUR)) + (first ? 10 : 0);
+  return { delay, coins: await earnGame('sorpresa', s.today, Math.round(delay / 1000), coins, { first }) };
+}
+
+/* Predicciones semanales */
+export function predDeadline(week: string) { return madridTime(dayId(Date.parse(week) + DAY + 12 * HOUR), 23, 59); }
+export function predPayDay(week: string) { return madridTime(dayId(Date.parse(week) + 6 * DAY + 12 * HOUR), 0, 0); }
+
+export async function ensurePredWeek() {
+  const s = S();
+  if (s.predWeeks.some((p) => p.week === s.week)) return;
+  const rnd = seeded(`preds-${s.week}`);
+  const qs = shuffle(PRED_BANK, rnd).slice(0, 5).map((q) => ({
+    q: q.q,
+    options: q.options[0] === '@people' ? s.users.map((u) => u.name) : q.options,
+    answer: null, by: null,
+  }));
+  await backend.tx(async (t) => {
+    if (await t.get('preds', s.week)) return;
+    t.set('preds', s.week, { week: s.week, questions: qs, paid: false });
+  });
+}
+
+export async function answerPreds(week: string, answers: number[]) {
+  if (Date.now() > predDeadline(week)) fail('Ya se ha cerrado: las predicciones se hacen hasta el martes por la noche');
+  if (answers.some((a) => a == null || a < 0)) fail('Responde las 5');
+  await backend.set('predAnswers', `${week}_${me()}`, { week, uid: me(), answers, at: Date.now() });
+}
+
+export async function setPredAnswer(pw: PredWeek, qi: number, ans: number) {
+  if (Date.now() < predDeadline(pw.week)) fail('Primero tienen que cerrarse las respuestas (martes noche)');
+  const qs = pw.questions.map((q, i) => (i === qi ? { ...q, answer: ans, by: me() } : q));
+  await backend.update('preds', pw.id, { questions: qs });
+}
+
+export async function payPreds(pw: PredWeek) {
+  const s = S();
+  if (Date.now() < predPayDay(pw.week)) fail('Se reparte a partir del domingo');
+  if (pw.questions.some((q) => q.answer == null)) fail('Faltan respuestas por marcar');
+  const answers = s.predAnswers.filter((a) => a.week === pw.week);
+  const last = ranking(s).at(-1)?.uid;
+  await backend.tx(async (t) => {
+    const cur = (await t.get('preds', pw.id)) as PredWeek | null;
+    if (!cur || cur.paid) return;
+    const credits: Record<string, number> = {};
+    for (const a of answers) {
+      const ok = a.answers.filter((x, i) => x === cur.questions[i].answer).length;
+      let c = ok * 20 + (ok === 5 ? 50 : 0);
+      if (c && a.uid === last) c += Math.round(c * ECO.rescue);
+      credits[a.uid] = c;
+    }
+    const ws = await readWallets(t, s.season, Object.keys(credits));
+    t.update('preds', pw.id, { paid: true });
+    for (const a of answers) t.update('predAnswers', a.id, { coins: credits[a.uid] });
+    for (const [u, c] of Object.entries(credits)) credit(t, s.season, ws, u, c);
+  });
+  await feedAdd('Predicciones de la semana repartidas', 'predicciones');
+}
+
+/* Casino */
+export async function casinoCharge(bet: number) {
+  const s = S();
+  const uid = me();
+  bet = Math.floor(bet);
+  if (bet < 1) fail('Apuesta algo');
+  if (bet > ECO.casinoMaxBet) fail(`Máximo ${ECO.casinoMaxBet} por jugada`);
+  await backend.tx(async (t) => {
+    const w = await t.get('wallets', wid(s.season, uid));
+    const today = dayId();
+    const plays = w?.casinoDay === today ? w.casinoPlays || 0 : 0;
+    if (plays >= ECO.casinoPlays) fail(`Ya has hecho tus ${ECO.casinoPlays} jugadas de hoy`);
+    const bal = w?.balance ?? ECO.startBalance;
+    if (bet > bal) fail('No tienes tantas monedas');
+    const patch = { casinoDay: today, casinoPlays: plays + 1 };
+    if (w) t.update('wallets', wid(s.season, uid), { ...patch, balance: inc(-bet) });
+    else t.set('wallets', wid(s.season, uid), { uid, season: s.season, balance: ECO.startBalance - bet, ...patch });
+  });
+}
+export async function casinoPay(amount: number) {
+  if (amount <= 0) return;
+  const s = S();
+  await backend.tx(async (t) => {
+    const ws = await readWallets(t, s.season, [me()]);
+    credit(t, s.season, ws, me(), Math.round(amount));
+  });
+}
+
+/* ---------------- Acciones ---------------- */
+
+export async function ensureStocks() {
+  const s = S();
+  for (const u of s.users) {
+    if (s.stocks.some((x) => x.id === u.id)) continue;
+    await backend.tx(async (t) => {
+      if (await t.get('stocks', u.id)) return;
+      t.set('stocks', u.id, { price: ECO.stockStart, history: [{ week: s.week, price: ECO.stockStart }], week: s.week });
+    });
+  }
+}
+
+export function weekActivity(s: State, uid: string, from: number, to: number) {
+  const inW = (ts?: number) => ts != null && ts >= from && ts < to;
+  let profit = 0;
+  for (const st of s.stakes) if (st.uid === uid && st.settled && inW((st as any).settledAt)) profit += (st.payout || 0) - st.amount;
+  for (const b of s.bets) {
+    if (b.kind !== 'duel' || b.status !== 'resolved' || !inW(b.resolvedAt ?? undefined)) continue;
+    const p = b.duel?.participants[uid];
+    if (p) profit += p.side === b.result ? p.amount : -p.amount;
+  }
+  const quedadas = s.quedadas.filter((q) => q.members.includes(uid) && inW(q.startedAt)).length;
+  const porra = s.picks.filter((p) => p.uid === uid && inW(s.matches.find((m) => m.id === p.matchId)?.kickoff)).reduce((a, p) => a + (p.points || 0), 0);
+  const demand = s.trades.filter((t) => t.target === uid && inW(t.at)).reduce((a, t) => a + t.qty, 0);
+  return { profit, quedadas, porra, demand };
+}
+
+export function stockChange(a: ReturnType<typeof weekActivity>) {
+  const pct = a.profit / 2000 + a.quedadas * 0.03 + a.porra * 0.01 + a.demand * 0.004;
+  return Math.max(-0.25, Math.min(0.25, pct));
+}
+
+export async function weeklyStocks() {
+  const s = S();
+  const to = Date.parse(s.week) - 1 * HOUR; // aprox. lunes 0:00 en Madrid
+  for (const st of s.stocks) {
+    if (st.week === s.week) continue;
+    const from = Date.parse(st.week) - 1 * HOUR;
+    const a = weekActivity(s, st.id, from, to);
+    const next = Math.max(10, Math.round(st.price * (1 + stockChange(a))));
+    await backend.tx(async (t) => {
+      const cur = (await t.get('stocks', st.id)) as Stock | null;
+      if (!cur || cur.week === s.week) return;
+      t.update('stocks', st.id, { price: next, week: s.week, history: [...(cur.history || []), { week: s.week, price: next }].slice(-52), lastChange: next - cur.price });
+    });
+  }
+}
+
+export async function tradeStock(target: string, qty: number) {
+  const s = S();
+  const uid = me();
+  qty = Math.trunc(qty);
+  if (!qty) return;
+  const price = priceOf(s, target);
+  const hid = `${s.season}_${uid}_${target}`;
+  await backend.tx(async (t) => {
+    const h = await t.get('holdings', hid);
+    const have = h?.qty || 0;
+    if (have + qty > ECO.stockMaxQty) fail(`Máximo ${ECO.stockMaxQty} acciones de cada persona`);
+    if (have + qty < 0) fail('No tienes tantas');
+    const w = await t.get('wallets', wid(s.season, uid));
+    const bal = w?.balance ?? ECO.startBalance;
+    const cost = qty * price;
+    if (cost > bal) fail('No tienes tantas monedas');
+    if (w) t.update('wallets', wid(s.season, uid), { balance: inc(-cost) });
+    else t.set('wallets', wid(s.season, uid), { uid, season: s.season, balance: ECO.startBalance - cost });
+    const avg = have > 0 ? (h!.cost || 0) / have : price;
+    const newCost = qty > 0 ? (h?.cost || 0) + cost : Math.round(avg * (have + qty));
+    if (h) t.update('holdings', hid, { qty: have + qty, cost: newCost });
+    else t.set('holdings', hid, { season: s.season, uid, target, qty, cost: newCost });
+    t.set('trades', newId(), { season: s.season, week: s.week, uid, target, qty, price, at: Date.now() });
+  });
+}
+
+/* ---------------- Temporadas ---------------- */
+
+export async function recordSeason() {
+  const s = S();
+  const prev = prevSeasonId(s.season);
+  if (s.seasons.some((x) => x.id === prev) || !s.prevWallets.length) return;
+  const rank = [...s.prevWallets].sort((a, b) => b.balance - a.balance).map((w) => ({ uid: w.uid, balance: w.balance }));
+  const created = await backend.tx(async (t) => {
+    if (await t.get('seasons', prev)) return false;
+    t.set('seasons', prev, { champion: rank[0].uid, ranking: rank, at: Date.now() });
+    return true;
+  });
+  if (created) await feedAdd(`${nameById(rank[0].uid)} es campeón de ${seasonName(prev)}: título, trofeo, primera ronda pagada del bote y elige el plan del primer sábado`, 'campeon');
+}
+
+/* ---------------- Trabajos pendientes al abrir ---------------- */
+
+let running = false;
+export async function runLazyJobs() {
+  const s = S();
+  if (running || !s?.uid || !s.me) return;
+  running = true;
+  try {
+    const jobs: (() => Promise<any>)[] = [
+      () => recordSeason(),
+      () => ensureStocks(),
+      () => weeklyStocks(),
+      () => ensurePredWeek(),
+      ...s.matches.filter((m) => m.result && !m.paid).map((m) => () => settleMatch(m.id)),
+      ...s.geoRounds.filter((r) => !r.paid && Date.now() > r.closesAt).map((r) => () => settleGeoAuthor(r)),
+      ...s.matches.filter((m) => !s.bets.some((b) => b.id === `m_${m.id}`) && m.kickoff > Date.now()).map((m) => () => createMatchBet(m)),
+    ];
+    for (const j of jobs) { try { await j(); } catch (e) { console.warn(e); } }
+  } finally { running = false; }
+}
+
+export { oddsFor, SHOP, QUEDADA_TEMPLATES };

@@ -1,0 +1,23 @@
+/** Banco de preguntas de las predicciones semanales. Cada lunes salen 5. */
+export const PRED_BANK: { q: string; options: string[] }[] = [
+  { q: '¿Ganará el Athletic este fin de semana?', options: ['Gana', 'Empata', 'Pierde'] },
+  { q: '¿Cuántos goles marcará el Athletic?', options: ['0', '1', '2', '3 o más'] },
+  { q: '¿Ganará la Real Sociedad?', options: ['Sí', 'No'] },
+  { q: '¿Ganarán el Madrid y el Barça los dos?', options: ['Sí', 'No'] },
+  { q: '¿Habrá algún partido de la jornada con 5 goles o más?', options: ['Sí', 'No'] },
+  { q: '¿Echarán a algún entrenador de Primera esta semana?', options: ['Sí', 'No'] },
+  { q: '¿Lloverá el sábado en Bilbao?', options: ['Sí', 'No'] },
+  { q: '¿Cuántos días lloverá en Bilbao esta semana?', options: ['0-1', '2-4', '5 o más'] },
+  { q: '¿Qué máxima habrá el sábado en Bilbao?', options: ['Menos de 12 °C', '12-18 °C', 'Más de 18 °C'] },
+  { q: '¿Cuántos vendremos el viernes?', options: ['4 o menos', '5-6', '7-8'] },
+  { q: '¿Cuántos vendremos el sábado?', options: ['4 o menos', '5-6', '7-8'] },
+  { q: '¿Quién ganará el GeoGuessr de la semana?', options: ['@people'] },
+  { q: '¿Quién irá primero en el ranking el domingo?', options: ['@people'] },
+  { q: '¿Quién irá último en el ranking el domingo?', options: ['@people'] },
+  { q: '¿De quién será la acción más cara el domingo?', options: ['@people'] },
+  { q: '¿Habrá un duelo de más de 300 monedas?', options: ['Sí', 'No'] },
+  { q: '¿Quién usará antes un privilegio de la tienda?', options: ['@people'] },
+  { q: '¿Cuántas apuestas se crearán esta semana?', options: ['Menos de 10', '10-20', 'Más de 20'] },
+  { q: '¿Subirá o bajará el Ibex 35 esta semana?', options: ['Sube', 'Baja'] },
+  { q: '¿Estará el bitcoin más alto el domingo que el lunes?', options: ['Sí', 'No'] },
+];

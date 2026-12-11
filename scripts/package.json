@@ -1,0 +1,8 @@
+{
+  "name": "lmdp-avisos",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "firebase-admin": "^14.6.0"
+  }
+}
