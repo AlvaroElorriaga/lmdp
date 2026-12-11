@@ -77,7 +77,10 @@ export function Porra() {
   const [tab, setTab] = useState<'next' | 'past' | 'table'>('next');
   const [add, setAdd] = useState(false);
   const [f, setF] = useState({ home: '', away: '', date: '', jornada: '' });
-  const next = s.matches.filter((m) => !m.result || !m.paid).filter((m) => m.kickoff > s.now - 3 * 86400000 || !m.result);
+  // Solo la jornada en curso (la del primer partido sin resultado); los añadidos a mano siempre.
+  const firstOpen = s.matches.find((m) => !m.result && m.source === 'football-data');
+  const curJ = firstOpen?.jornada;
+  const next = s.matches.filter((m) => (m.source === 'football-data' ? curJ != null && m.jornada === curJ : !m.result || !m.paid));
   const past = s.matches.filter((m) => m.result).reverse();
   const table = s.users.map((u) => {
     const ps = s.picks.filter((p) => p.uid === u.id);
@@ -91,6 +94,7 @@ export function Porra() {
         {tab === 'next' && (
           <>
             <div className="dim">1X2 bien: 1 punto y {ECO.porraCoins1x2} monedas. Resultado exacto: 3 puntos y {ECO.porraCoinsExact}. Se cierra al empezar cada partido.</div>
+            {curJ != null && <div className="bold">Jornada {curJ}</div>}
             {next.length === 0 && <div className="empty">Todavía no hay partidos cargados. Llegan solos cada semana; también se pueden añadir a mano.</div>}
             {next.map((m) => <MatchCard key={m.id} m={m} />)}
             <button className="btn ghost small" onClick={() => setAdd(true)}>+ Añadir partido a mano</button>
