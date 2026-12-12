@@ -124,7 +124,7 @@ export type Match = {
 
 export type Pick = { id: string; matchId: string; uid: string; pick: '1' | 'X' | '2'; hg?: number | null; ag?: number | null; at: number; points?: number; coins?: number };
 
-export type Purchase = { id: string; uid: string; itemId: string; price: number; boughtAt: number; usedAt?: number | null; target?: string | null; note?: string | null };
+export type Purchase = { id: string; uid: string; itemId: string; price: number; boughtAt: number; usedAt?: number | null; target?: string | null; note?: string | null; deliveredAt?: number | null };
 
 export type FeedItem = { id: string; at: number; uid?: string; text: string; kind: string; betId?: string };
 

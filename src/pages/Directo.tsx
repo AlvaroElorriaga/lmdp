@@ -7,7 +7,7 @@ import {
   misionDraw, misionDone, misionAccuse, misionReveal, misionCheck, misionValid, misionPay, accuseOptions, MISION_MAX, ACCUSE_OK, ACCUSE_BAD,
 } from '../data/actions';
 import { PRECIO_JUSTO, MISIONES, MISION_COINS, MISION_LABEL } from '../content/directo';
-import { ECO } from '../lib/economy';
+import { ECO, FEATURES } from '../lib/economy';
 import type { LiveGame, Quedada } from '../types';
 
 const NAMES: Record<LiveGame['type'], [string, string]> = {
@@ -20,6 +20,10 @@ const NAMES: Record<LiveGame['type'], [string, string]> = {
 /** Bloque de la página de la quedada para lanzar juegos en directo. */
 export function LiveSection({ q }: { q: Quedada }) {
   const s = useApp();
+  if (!FEATURES.directo) return null;
+  return <LiveSectionIn q={q} s={s} />;
+}
+function LiveSectionIn({ q, s }: { q: Quedada; s: ReturnType<typeof useApp> }) {
   const { busy, run } = useAct();
   const [precio, setPrecio] = useState(false);
   const [imp, setImp] = useState(false);

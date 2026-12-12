@@ -3,6 +3,7 @@ import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebas
 import { auth, demoMode } from '../firebase';
 import { backend, type Doc } from './backend';
 import { dayId, prevSeasonId, seasonId, weekId, DAY } from '../lib/time';
+import { applyConfig } from '../lib/economy';
 import type { Bet, FeedItem, GameResult, GeoGuess, GeoRound, WorldRound, LiveGame, Holding, Match, Pick, PredAnswer, PredWeek, Purchase, Quedada, Stake, Stock, StockTrade, User, Wallet } from '../types';
 import { buildDemo } from './demo';
 import { demoIsEmpty, demoReset } from './backend';
@@ -131,6 +132,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     users.forEach((u) => (userMap[u.id] = u));
     const meta: Record<string, Doc> = {};
     metaDocs.forEach((m) => (meta[m.id] = m));
+    applyConfig(meta.config);
     const history: Record<string, Doc> = {};
     historyDocs.forEach((m) => (history[m.id] = m));
     const sortedUsers = [...users].sort((a, b) => a.name.localeCompare(b.name, 'es'));

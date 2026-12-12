@@ -16,6 +16,8 @@ import { Casino } from './pages/Casino';
 import { Acciones } from './pages/Acciones';
 import { Ajustes, ProfileForm } from './pages/Ajustes';
 import { LivePage } from './pages/Directo';
+import { Admin } from './pages/Admin';
+import { FEATURES } from './lib/economy';
 
 function Login() {
   const s = useApp();
@@ -51,14 +53,14 @@ function Tabs() {
   const tab = r[0] ?? '';
   const n = todo(s).length;
   const t = (id: string, path: string, ic: string, label: string, dot?: number) => (
-    <button className={tab === id || (id === '' && ['apuesta', 'crear', 'duelo', 'quedada', 'directo'].includes(tab)) || (id === 'juegos' && ['juego', 'casino', 'acciones'].includes(tab)) || (id === 'ranking' && ['tienda', 'muro', 'perfil', 'ajustes'].includes(tab)) ? 'on' : ''} onClick={() => go(path)}>
+    <button className={tab === id || (id === '' && ['apuesta', 'crear', 'duelo', 'quedada', 'directo'].includes(tab)) || (id === 'juegos' && ['juego', 'casino', 'acciones'].includes(tab)) || (id === 'ranking' && ['tienda', 'muro', 'perfil', 'ajustes', 'admin'].includes(tab)) ? 'on' : ''} onClick={() => go(path)}>
       <span className="ic">{ic}</span>{label}{dot ? <span className="dot">{dot}</span> : null}
     </button>
   );
   return (
     <nav className="tabs"><div className="in">
       {t('', '#/', '🎲', 'Apuestas', n)}
-      {t('porra', '#/porra', '⚽', 'Porra')}
+      {FEATURES.porra && t('porra', '#/porra', '⚽', 'Porra')}
       {t('juegos', '#/juegos', '🎮', 'Juegos')}
       {t('ranking', '#/ranking', '🏆', 'Ranking')}
     </div></nav>
@@ -91,6 +93,7 @@ function Router() {
     case 'muro': return <Muro />;
     case 'perfil': return <Perfil uid={b} />;
     case 'ajustes': return <Ajustes />;
+    case 'admin': return <Admin />;
     default: return <Home />;
   }
 }

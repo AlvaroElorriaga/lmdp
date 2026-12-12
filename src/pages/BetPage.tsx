@@ -6,7 +6,7 @@ import { ECO, fmtOdds, maxStakeFor, payoutFor, fmtCoins } from '../lib/economy';
 import { fmtDate, fmtTime } from '../lib/time';
 import {
   placeStake, proposeResult, confirmResult, voteResult, closeVote, cancelBet, duelAccept, duelReject, duelCounter, duelAcceptCounter,
-  roundVote, finishRound, nameById, cashOut, cashoutValue, CASHOUT_GRACE_MIN, balanceOf, isLast, unusedPurchase, usePurchase, visibleTo, proposalAccepted, settleBet,
+  roundVote, finishRound, nameById, adminResolve, cashOut, cashoutValue, CASHOUT_GRACE_MIN, balanceOf, isLast, unusedPurchase, usePurchase, visibleTo, proposalAccepted, settleBet,
 } from '../data/actions';
 
 export function BetPage({ id }: { id: string }) {
@@ -225,6 +225,15 @@ export function BetPage({ id }: { id: string }) {
           </div>
         )}
 
+        {s.me?.isAdmin && (b.status === 'open' || b.status === 'voting') && b.kind !== 'match' && (
+          <details className="card">
+            <summary className="bold">👑 Resolver como administrador</summary>
+            <div className="col" style={{ marginTop: 8 }}>
+              <div className="dim">Reparte ya con el resultado que elijas, sin confirmaciones ni votación. Queda en el muro.</div>
+              {b.options.map((o) => <button key={o.id} className="opt" disabled={busy} onClick={() => confirm(`¿Resolver «${b.title}» como «${o.label}»?`) && run(() => adminResolve(b, o.id), 'Resuelta')}><span className="grow bold">{o.label}</span></button>)}
+            </div>
+          </details>
+        )}
         {b.status !== 'resolved' && b.status !== 'cancelled' && b.status !== 'rejected' && b.kind !== 'duel' && ((b.creator === uid && !stakes.some((x) => x.amount > 0)) || s.me?.isAdmin) && (
           <button className="btn ghost small" onClick={() => confirm('¿Anular la apuesta y devolver lo apostado?') && run(() => cancelBet(b), 'Anulada')}>Anular apuesta</button>
         )}

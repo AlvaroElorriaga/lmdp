@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../data/store';
-import { Top, useAct, Toggle, Avatar } from '../components/ui';
+import { Top, useAct, Toggle, Avatar, go } from '../components/ui';
 import { backend, newId } from '../data/backend';
 import { demoReset } from '../data/backend';
 import { buildDemo } from '../data/demo';
@@ -67,10 +67,11 @@ export function Ajustes() {
           </div>
         )}
 
-        {me.isAdmin && !demoMode && (
+        {me.isAdmin && (
           <div className="card col">
             <div className="bold">👑 Administrador</div>
             <div className="dim">Las cuentas nuevas se crean en Firebase › Authentication › Añadir usuario (email y contraseña). Al entrar la primera vez, cada uno pone su nombre y su emoji.</div>
+            <button className="btn primary" onClick={() => go('#/admin')}>Abrir panel de administrador</button>
           </div>
         )}
 

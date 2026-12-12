@@ -13,7 +13,7 @@ import VALID from '../content/palabras-validas.json';
 import { seeded, shuffle } from '../lib/rand';
 import { dayNumber, fmtDayId, fmtTime, HOUR, madrid } from '../lib/time';
 import { distanceM, fmtDist } from '../lib/geo';
-import { ECO } from '../lib/economy';
+import { ECO, FEATURES } from '../lib/economy';
 import { demoMode } from '../firebase';
 
 export function Juegos() {
@@ -38,6 +38,7 @@ export function Juegos() {
     <>
       <Top title="Juegos" />
       <div className="page">
+        {FEATURES.juegos && <>
         <div className="card row"><div className="grow"><div className="bold">Hoy llevas <Coins n={earned} /> de {ECO.gamesDailyCap}</div><div className="dim">Los juegos tienen tope diario para que no compense más que quedar.</div></div></div>
         <div className="grid2">
           {cards.map(([id, em, name, sub, hot]) => (
@@ -46,11 +47,12 @@ export function Juegos() {
             </button>
           ))}
         </div>
+        </>}
         <div className="sec"><h2>Más</h2></div>
         <div className="grid2">
           <button className={`card tap game ${!!geo && !geoDone && geo.author !== s.uid ? 'hl' : ''}`} style={{ textAlign: 'left' }} onClick={() => go('#/juego/geo')}><span className="em">📸</span><span className="bold">Fotos de amigos</span><span className="dim">{geo ? (geo.author === s.uid ? 'Tu foto de hoy' : geoDone ? 'Hecho hoy' : `Foto de ${nameById(geo.author)}`) : canUploadGeo(s).ok ? 'Sube la foto de hoy' : `Hoy sube ${nameById(geoAuthorFor(s, s.today))}`}</span></button>
-          <button className="card tap game" style={{ textAlign: 'left' }} onClick={() => go('#/casino')}><span className="em">🎰</span><span className="bold">Casino</span><span className="dim">{ECO.casinoPlays} jugadas al día</span></button>
-          <button className="card tap game" style={{ textAlign: 'left' }} onClick={() => go('#/acciones')}><span className="em">📈</span><span className="bold">Acciones</span><span className="dim">Invierte en tus amigos</span></button>
+          {FEATURES.casino && <button className="card tap game" style={{ textAlign: 'left' }} onClick={() => go('#/casino')}><span className="em">🎰</span><span className="bold">Casino</span><span className="dim">{ECO.casinoPlays} jugadas al día</span></button>}
+          {FEATURES.acciones && <button className="card tap game" style={{ textAlign: 'left' }} onClick={() => go('#/acciones')}><span className="em">📈</span><span className="bold">Acciones</span><span className="dim">Invierte en tus amigos</span></button>}
         </div>
       </div>
     </>

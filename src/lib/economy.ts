@@ -27,6 +27,40 @@ export const ECO = {
   stockMaxQty: 20,
 };
 
+/** Valores de fábrica: el panel de administrador guarda cambios en meta/config. */
+export const ECO_DEFAULTS = { ...ECO };
+export type EcoKey = keyof typeof ECO;
+
+/** Secciones que el administrador puede apagar. */
+export const FEATURES = { casino: true, acciones: true, juegos: true, porra: true, directo: true };
+export const FEATURES_DEFAULTS = { ...FEATURES };
+export type FeatureKey = keyof typeof FEATURES;
+
+/** Aplica la configuración guardada (o la de fábrica si no hay). */
+export function applyConfig(cfg?: Record<string, any> | null) {
+  Object.assign(ECO, ECO_DEFAULTS);
+  Object.assign(FEATURES, FEATURES_DEFAULTS);
+  if (!cfg) return;
+  for (const k of Object.keys(ECO_DEFAULTS) as EcoKey[]) {
+    const v = cfg.eco?.[k];
+    if (typeof v === 'number' && isFinite(v)) (ECO as any)[k] = v;
+  }
+  for (const k of Object.keys(FEATURES_DEFAULTS) as FeatureKey[]) {
+    if (typeof cfg.features?.[k] === 'boolean') FEATURES[k] = cfg.features[k];
+  }
+}
+
+/** Ajustes que se pueden tocar desde el panel, con su explicación. pct = se muestra en %. */
+export const ECO_FIELDS: { group: string; items: [EcoKey, string, ('pct' | 'num')?][] }[] = [
+  { group: 'Ingresos', items: [['startBalance', 'Saldo inicial de cada temporada'], ['daily', 'Monedas por entrar cada día'], ['weekly', 'Monedas extra cada lunes'], ['rescue', 'Extra para el último sobre lo que gana', 'pct']] },
+  { group: 'Cuotas y límites', items: [['margin', 'Margen de la casa en las cuotas', 'pct'], ['safeOdds', 'Cuota «muy clara» (por debajo, máximo bajo)'], ['safeMax', 'Máximo en apuestas muy claras'], ['spectatorMargin', 'Margen extra para espectadores de duelos', 'pct'], ['spectatorMax', 'Máximo como espectador de un duelo']] },
+  { group: 'Quedada', items: [['quedadaPerNight', 'Apuestas por noche'], ['quedadaMax', 'Máximo por apuesta de quedada'], ['freePrize', 'Premio del pronóstico gratis'], ['liveMinutes', 'Minutos abiertas para apostar'], ['liveDailyCap', 'Tope diario con juegos en directo']] },
+  { group: 'Resultados', items: [['confirmsNeeded', 'Confirmaciones para dar un resultado por bueno'], ['voteAfterHours', 'Horas hasta que se pasa a votación']] },
+  { group: 'Juegos y casino', items: [['gamesDailyCap', 'Tope diario con los juegos'], ['casinoPlays', 'Jugadas de casino al día'], ['casinoMaxBet', 'Máximo por jugada de casino']] },
+  { group: 'Porra y acciones', items: [['porraCoins1x2', 'Monedas por acertar 1X2'], ['porraCoinsExact', 'Monedas por resultado exacto'], ['stockStart', 'Precio inicial de una acción'], ['stockMaxQty', 'Máximo de acciones por persona']] },
+];
+export const FEATURE_LABELS: Record<FeatureKey, string> = { porra: 'Porra de Liga', juegos: 'Juegos diarios', directo: 'Juegos en directo de la quedada', casino: 'Casino', acciones: 'Acciones de amigos' };
+
 /** Probabilidades a partir del historial (con suavizado; sin historial = todas iguales). */
 export function probsFromHistory(optionIds: string[], counts: Record<string, number>) {
   const total = optionIds.reduce((s, id) => s + (counts[id] || 0), 0);

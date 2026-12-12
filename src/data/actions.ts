@@ -1347,6 +1347,49 @@ export async function recordSeason() {
   if (created) await feedAdd(`${nameById(rank[0].uid)} es campeón de ${seasonName(prev)}: título, trofeo, primera ronda pagada del bote y elige el plan del primer sábado`, 'campeon');
 }
 
+/* ---------------- Administrador ---------------- */
+
+function needAdmin() { if (!S().me?.isAdmin) fail('Solo el administrador'); }
+
+/** mode: give = sumar, take = restar, set = dejar el saldo exacto. */
+export async function adminAdjust(uid: string, amount: number, mode: 'give' | 'take' | 'set', reason: string, announce: boolean) {
+  needAdmin();
+  const s = S();
+  amount = Math.round(amount);
+  if (!isFinite(amount) || amount < 0) fail('Pon una cantidad válida');
+  let delta = 0;
+  await backend.tx(async (t) => {
+    const w = await t.get('wallets', wid(s.season, uid));
+    const bal = w?.balance ?? ECO.startBalance;
+    delta = mode === 'give' ? amount : mode === 'take' ? -amount : amount - bal;
+    if (w) t.update('wallets', wid(s.season, uid), { balance: inc(delta) });
+    else t.set('wallets', wid(s.season, uid), { uid, season: s.season, balance: ECO.startBalance + delta });
+  });
+  if (announce && delta) await feedAdd(`👑 El admin ${delta > 0 ? `da ${delta}` : `quita ${-delta}`} monedas a ${nameById(uid)}${reason.trim() ? `: ${reason.trim()}` : ''}`, 'admin');
+  return delta;
+}
+
+export async function adminSaveConfig(cfg: { eco: Record<string, number>; features: Record<string, boolean> }) {
+  needAdmin();
+  await backend.set('meta', 'config', { ...cfg, by: me(), at: Date.now() });
+}
+
+export async function adminSetAdmin(uid: string, on: boolean) {
+  needAdmin();
+  if (uid === me() && !on) fail('No te quites el admin a ti mismo');
+  await backend.update('users', uid, { isAdmin: on });
+}
+
+export async function adminDelivered(p: Purchase) {
+  needAdmin();
+  await backend.update('purchases', p.id, { deliveredAt: Date.now() });
+}
+
+export async function adminResolve(b: Bet, optionId: string) {
+  needAdmin();
+  await settleBet(b.id, optionId, 'administrador');
+}
+
 /* ---------------- Trabajos pendientes al abrir ---------------- */
 
 let running = false;
