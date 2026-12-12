@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApp } from '../data/store';
 import { Top, Coins, Person, Avatar, Name, useAct, Sheet, Seg, go } from '../components/ui';
-import { ranking, buyItem, usePurchase, balanceOf, nameById, isLast, myQuedada } from '../data/actions';
+import { ranking, buyItem, usePurchase, balanceOf, nameById, isLast, myQuedada, inPlayOf, repairStake } from '../data/actions';
 import { SHOP, NAME_COLORS, type ShopItem } from '../content/tienda';
 import { seasonName, fmtDate } from '../lib/time';
 import { fmtCoins, ECO } from '../lib/economy';
@@ -10,6 +10,7 @@ import type { Purchase } from '../types';
 export function RankingPage() {
   const s = useApp();
   const [tab, setTab] = useState<'season' | 'history'>('season');
+  const [playOf, setPlayOf] = useState<string | null>(null);
   const r = ranking(s);
   return (
     <>
@@ -29,11 +30,13 @@ export function RankingPage() {
                 <div key={x.uid} className="li">
                   <span className="bold" style={{ width: 22, color: i === 0 ? 'var(--gold)' : undefined }}>{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</span>
                   <div className="grow">
-                    <Person uid={x.uid} sub={[x.inPlay ? `${fmtCoins(x.inPlay)} en juego` : '', x.stocks ? `${fmtCoins(x.stocks)} en acciones` : '', i === r.length - 1 && r.length > 1 ? '🆘 rescate +10 %' : ''].filter(Boolean).join(' · ')} right={<Coins n={x.total} />} />
+                    <Person uid={x.uid} sub={[x.stocks ? `${fmtCoins(x.stocks)} en acciones` : '', i === r.length - 1 && r.length > 1 ? '🆘 rescate +10 %' : ''].filter(Boolean).join(' · ')} right={<Coins n={x.total} />} />
+                    {x.inPlay > 0 && <button className="chip tap" style={{ marginTop: 4 }} onClick={() => setPlayOf(x.uid)}>🎲 {fmtCoins(x.inPlay)} en juego ›</button>}
                   </div>
                 </div>
               ))}
             </div>
+            <InPlaySheet uid={playOf} onClose={() => setPlayOf(null)} />
           </>
         ) : (
           <div className="card list">
@@ -45,6 +48,33 @@ export function RankingPage() {
         )}
       </div>
     </>
+  );
+}
+
+function InPlaySheet({ uid, onClose }: { uid: string | null; onClose: () => void }) {
+  const s = useApp();
+  const { busy, run } = useAct();
+  const list = uid ? inPlayOf(s, uid) : [];
+  const admin = !!s.me?.isAdmin;
+  return (
+    <Sheet open={!!uid} onClose={onClose}>
+      <h2>En juego de {uid ? nameById(uid) : ''}</h2>
+      <div className="dim">Monedas apostadas en apuestas que aún no se han resuelto. Cuentan para el ranking hasta que se resuelvan.</div>
+      <div className="card list">
+        {list.length === 0 && <div className="empty">Nada en juego.</div>}
+        {list.map(({ st, bet, stuck }) => (
+          <div key={st.id} className="li row">
+            <button className="grow tap" style={{ textAlign: 'left', background: 'none', border: 0, color: 'inherit', padding: 0 }} onClick={() => { onClose(); go(`#/apuesta/${st.betId}`); }}>
+              <div className="bold">{bet?.title ?? 'Apuesta que ya no existe'}</div>
+              <div className="dim">{bet?.kind === 'match' ? 'Liga (Porra) · ' : ''}{stuck ? `⚠️ Atascada: la apuesta está ${bet ? (bet.status === 'resolved' ? 'resuelta' : 'anulada') : 'borrada'}` : 'Abierta'}</div>
+            </button>
+            <Coins n={st.amount} />
+            {stuck && admin && <button className="btn small" disabled={busy} onClick={() => run(() => repairStake(st.id), (m) => m)}>Arreglar</button>}
+          </div>
+        ))}
+      </div>
+      {list.some((x) => x.stuck) && !admin && <div className="dim">⚠️ Las atascadas las puede arreglar el administrador desde aquí.</div>}
+    </Sheet>
   );
 }
 

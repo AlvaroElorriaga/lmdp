@@ -64,11 +64,21 @@ async function send(uids, cat, title, body, url = '') {
     },
     data: { title, body, url: url || '' },
   });
+  const per = {};
   for (const [i, r] of res.responses.entries()) {
-    const code = r.error?.code || '';
+    const u = owner[tokens[i]];
+    per[u] = per[u] || { ok: 0, fail: 0, err: '' };
+    if (r.success) { per[u].ok++; continue; }
+    const code = r.error?.code || 'error';
+    per[u].fail++; per[u].err = code.replace('messaging/', '');
+    console.log(`  ✗ ${users[u]?.name || u}: ${code}`);
     if (code.includes('registration-token-not-registered') || code.includes('invalid-registration-token') || code.includes('invalid-argument')) {
-      await db.collection('users').doc(owner[tokens[i]]).update({ tokens: FieldValue.arrayRemove(tokens[i]) });
+      await db.collection('users').doc(u).update({ tokens: FieldValue.arrayRemove(tokens[i]) });
     }
+  }
+  // Para el diagnóstico del panel de administrador: último aviso de cada uno.
+  for (const [u, x] of Object.entries(per)) {
+    await db.collection('users').doc(u).update({ lastPush: { at: Date.now(), title, ...x } }).catch(() => {});
   }
   return res.successCount;
 }
@@ -84,6 +94,8 @@ for (const d of out.docs) {
   } catch (e) { console.error('Aviso fallido', e.message); }
   await d.ref.delete();
 }
+
+await db.collection('meta').doc('avisos').set({ runAt: now }, { merge: true });
 
 /* ---------- Notificación sorpresa ---------- */
 const today = dayId(now);

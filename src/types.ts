@@ -6,6 +6,7 @@ export type User = {
   isAdmin?: boolean;
   createdAt?: number;
   tokens?: string[];
+  lastPush?: { at: number; title: string; ok: number; fail: number; err: string } | null;
   notif?: Record<string, boolean>;
   // efectos de la tienda
   crownUntil?: number;

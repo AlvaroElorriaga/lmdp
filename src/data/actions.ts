@@ -421,8 +421,12 @@ export async function cancelBet(b: Bet) {
   if (b.creator !== uid && !isAdmin) fail('Solo la puede anular quien la creó');
   if (stakes.some((x) => x.amount > 0) && !isAdmin) fail('Ya hay monedas apostadas: solo Alvaro puede anularla');
   await backend.tx(async (t) => {
-    const ws = await readWallets(t, s.season, stakes.map((x) => x.uid));
+    const bet = (await t.get('bets', b.id)) as Bet | null;
+    if (!bet || bet.status === 'resolved' || bet.status === 'cancelled' || bet.status === 'rejected') fail('Esta apuesta ya está cerrada');
+    const paid = bet!.kind === 'duel' && bet!.duel ? Object.entries(bet!.duel.participants).filter(([, p]) => p.paid && p.amount > 0) : [];
+    const ws = await readWallets(t, s.season, [...stakes.map((x) => x.uid), ...paid.map(([u]) => u)]);
     t.update('bets', b.id, { status: 'cancelled' });
+    for (const [u, p] of paid) credit(t, s.season, ws, u, p.amount);
     for (const st of stakes) {
       t.update('stakes', st.id, { settled: true, payout: st.amount, refunded: true });
       credit(t, s.season, ws, st.uid, st.amount);
@@ -1388,6 +1392,82 @@ export async function adminDelivered(p: Purchase) {
 export async function adminResolve(b: Bet, optionId: string) {
   needAdmin();
   await settleBet(b.id, optionId, 'administrador');
+}
+
+/* ---------------- Arreglos concretos ---------------- */
+
+export type StuckStake = { st: Stake; bet: Bet | null; why: 'anulada' | 'rechazada' | 'resuelta' | 'no existe' };
+
+/** Monedas «en juego» que ya no deberían estarlo: la apuesta está anulada, resuelta o ya no existe. */
+export function stuckStakes(s: State): StuckStake[] {
+  const out: StuckStake[] = [];
+  for (const st of s.stakes) {
+    if (st.settled || st.cashedOut) continue;
+    const bet = s.bets.find((b) => b.id === st.betId) ?? null;
+    if (!bet) out.push({ st, bet, why: 'no existe' });
+    else if (bet.status === 'cancelled') out.push({ st, bet, why: 'anulada' });
+    else if (bet.status === 'rejected') out.push({ st, bet, why: 'rechazada' });
+    else if (bet.status === 'resolved') out.push({ st, bet, why: 'resuelta' });
+  }
+  return out;
+}
+
+/** Lo que tiene alguien en juego ahora mismo (apuestas y duelos), para enseñarlo desglosado. */
+export function inPlayOf(s: State, uid: string) {
+  const stakes = s.stakes.filter((x) => x.uid === uid && !x.settled && !x.cashedOut && x.season === s.season);
+  const stuck = new Set(stuckStakes(s).map((x) => x.st.id));
+  return stakes.map((st) => ({ st, bet: s.bets.find((b) => b.id === st.betId) ?? null, stuck: stuck.has(st.id) }));
+}
+
+/** Arregla una apuesta individual atascada: si la apuesta se anuló o no existe, devuelve lo apostado;
+ *  si se resolvió, paga lo que tocaba. Solo toca ese registro. */
+export async function repairStake(stakeId: string) {
+  needAdmin();
+  const s = S();
+  let msg = '';
+  await backend.tx(async (t) => {
+    const st = (await t.get('stakes', stakeId)) as Stake | null;
+    if (!st || st.settled || st.cashedOut) { msg = 'Ya estaba bien'; return; }
+    const bet = (await t.get('bets', st.betId)) as Bet | null;
+    const ws = await readWallets(t, s.season, [st.uid]);
+    if (!bet || bet.status === 'cancelled' || bet.status === 'rejected') {
+      t.update('stakes', stakeId, { settled: true, payout: st.amount, refunded: true, settledAt: Date.now() });
+      credit(t, s.season, ws, st.uid, st.amount);
+      msg = st.amount ? `Devueltas ${st.amount} a ${nameById(st.uid)}` : 'Arreglada';
+    } else if (bet.status === 'resolved' && bet.result) {
+      const won = st.optionId === bet.result;
+      const pay = won ? (st.free ? (bet.freePrize || ECO.freePrize) * ((st as any).double ? 2 : 1) : payoutFor(st.amount, st.odds, false)) : 0;
+      t.update('stakes', stakeId, { settled: true, payout: pay, settledAt: Date.now(), won });
+      credit(t, s.season, ws, st.uid, pay);
+      msg = pay ? `Pagadas ${pay} a ${nameById(st.uid)}` : 'Arreglada (había perdido)';
+    } else {
+      fail('Esa apuesta sigue abierta: no está atascada');
+    }
+  });
+  return msg;
+}
+
+export async function repairAllStakes() {
+  needAdmin();
+  const list = stuckStakes(S());
+  let n = 0;
+  for (const x of list) { await repairStake(x.st.id); n++; }
+  return n;
+}
+
+/** Quedadas de días anteriores que se quedaron sin terminar. */
+export function staleQuedadas(s: State) {
+  return s.quedadas.filter((q) => !q.endedAt && q.day < s.today);
+}
+export async function adminEndQuedada(id: string) {
+  needAdmin();
+  await backend.update('quedadas', id, { endedAt: Date.now() });
+}
+
+/** Borra los avisos guardados de una persona (por si tiene móviles viejos). Tendrá que volver a activarlos. */
+export async function adminClearTokens(uid: string) {
+  needAdmin();
+  await backend.update('users', uid, { tokens: [] });
 }
 
 /* ---------------- Trabajos pendientes al abrir ---------------- */

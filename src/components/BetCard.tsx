@@ -39,7 +39,7 @@ export function BetCard({ b, why }: { b: Bet; why?: string }) {
         </div>
       )}
       <div className="row dim" style={{ marginTop: 8 }}>
-        {b.kind !== 'duel' && <span>Bote <Coins n={pot} /></span>}
+        {b.kind !== 'duel' && <span>Apostado <Coins n={pot} /></span>}
         {mine.length > 0 && <span className="gold">· Has jugado {mine.map((m) => (m.free ? 'pronóstico' : `${m.amount}`)).join(' + ')}</span>}
       </div>
     </div>

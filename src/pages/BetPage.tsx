@@ -132,7 +132,7 @@ export function BetPage({ id }: { id: string }) {
         )}
 
         {!(b.kind === 'duel' && (b.status === 'pending' || b.status === 'rejected' || b.status === 'cancelled')) && <div className="col">
-          <div className="sec"><h2>{b.kind === 'duel' ? 'Apuestas de los demás' : ph === 'open' ? 'Opciones' : 'Cómo quedó'}</h2><span className="dim">Bote <Coins n={Object.values(totals).reduce((a, v) => a + v, 0)} /></span></div>
+          <div className="sec"><h2>{b.kind === 'duel' ? 'Apuestas de los demás' : ph === 'open' ? 'Opciones' : 'Cómo quedó'}</h2><span className="dim">Apostado entre todos <Coins n={Object.values(totals).reduce((a, v) => a + v, 0)} /></span></div>
           {b.options.map((o) => {
             const win = b.result === o.id;
             const disabled = !canPlay || o.id === uid || !!myPaid;
@@ -234,8 +234,8 @@ export function BetPage({ id }: { id: string }) {
             </div>
           </details>
         )}
-        {b.status !== 'resolved' && b.status !== 'cancelled' && b.status !== 'rejected' && b.kind !== 'duel' && ((b.creator === uid && !stakes.some((x) => x.amount > 0)) || s.me?.isAdmin) && (
-          <button className="btn ghost small" onClick={() => confirm('¿Anular la apuesta y devolver lo apostado?') && run(() => cancelBet(b), 'Anulada')}>Anular apuesta</button>
+        {b.status !== 'resolved' && b.status !== 'cancelled' && b.status !== 'rejected' && ((b.kind !== 'duel' && b.creator === uid && !stakes.some((x) => x.amount > 0)) || s.me?.isAdmin) && (
+          <button className="btn ghost small" onClick={() => confirm(b.kind === 'duel' ? '¿Anular el duelo y devolver lo que puso cada uno?' : '¿Anular la apuesta y devolver lo apostado?') && run(() => cancelBet(b), 'Anulada')}>Anular apuesta</button>
         )}
       </div>
       <Sheet open={propose} onClose={() => setPropose(false)}>

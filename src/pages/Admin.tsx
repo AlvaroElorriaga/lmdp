@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../data/store';
 import { Top, useAct, Toggle, Seg, Coins, Avatar, go } from '../components/ui';
-import { adminAdjust, adminSaveConfig, adminSetAdmin, adminDelivered, balanceOf, nameById, ranking } from '../data/actions';
+import { adminAdjust, adminSaveConfig, adminSetAdmin, adminDelivered, balanceOf, nameById, ranking, stuckStakes, repairStake, repairAllStakes, staleQuedadas, adminEndQuedada, adminClearTokens } from '../data/actions';
 import { ECO, ECO_DEFAULTS, ECO_FIELDS, FEATURES, FEATURE_LABELS, fmtCoins, type FeatureKey } from '../lib/economy';
 import { SHOP } from '../content/tienda';
 import { phase } from '../lib/bets';
@@ -9,14 +9,15 @@ import { fmtDate } from '../lib/time';
 
 export function Admin() {
   const s = useApp();
-  const [tab, setTab] = useState<'dinero' | 'config' | 'mas'>('dinero');
+  const [tab, setTab] = useState<'dinero' | 'arreglos' | 'config' | 'mas'>('dinero');
   if (!s.me?.isAdmin) return (<><Top title="Administrador" backBtn /><div className="empty">Solo para el administrador.</div></>);
   return (
     <>
       <Top title="👑 Administrador" backBtn />
       <div className="page">
-        <Seg value={tab} onChange={setTab} options={[['dinero', 'Dinero'], ['config', 'Configuración'], ['mas', 'Más']]} />
+        <Seg value={tab} onChange={setTab} options={[['dinero', 'Dinero'], ['arreglos', 'Arreglos'], ['config', 'Ajustes'], ['mas', 'Más']]} />
         {tab === 'dinero' && <Dinero />}
+        {tab === 'arreglos' && <Arreglos />}
         {tab === 'config' && <Config />}
         {tab === 'mas' && <Mas />}
       </div>
@@ -106,6 +107,71 @@ function Config() {
       <button className="btn primary block" disabled={busy} onClick={() => save()}>Guardar configuración</button>
       <button className="btn ghost small" disabled={busy} onClick={() => confirm('¿Volver todo a los valores de fábrica?') && save(true)}>Volver a los valores de fábrica</button>
       {s.meta.config?.at && <div className="dim center">Último cambio: {fmtDate(s.meta.config.at)}</div>}
+    </>
+  );
+}
+
+function ago(t: number) {
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'hace nada';
+  if (m < 60) return `hace ${m} min`;
+  const h = Math.round(m / 60);
+  return h < 48 ? `hace ${h} h` : `el ${fmtDate(t)}`;
+}
+
+function Arreglos() {
+  const s = useApp();
+  const { busy, run } = useAct();
+  const stuck = stuckStakes(s);
+  const oldQ = staleQuedadas(s);
+  return (
+    <>
+      <div className="dim">Cada arreglo toca solo lo que sale en la lista, nada más. Si una lista está vacía, eso está bien.</div>
+
+      <div className="sec"><h2>🎲 Monedas «en juego» atascadas</h2><span className="dim">{stuck.length}</span></div>
+      <div className="dim">Apuestas anuladas, resueltas o borradas que siguen contando como «en juego». Arreglar devuelve lo apostado (si se anuló) o paga lo que tocaba (si se resolvió).</div>
+      {stuck.length === 0 && <div className="empty">No hay ninguna. ✅</div>}
+      {stuck.map(({ st, bet, why }) => (
+        <div key={st.id} className="card row">
+          <div className="grow"><div className="bold">{nameById(st.uid)} · {bet?.title ?? 'apuesta borrada'}</div><div className="dim">Apuesta {why}{bet?.kind === 'match' ? ' · Liga' : ''}</div></div>
+          <Coins n={st.amount} />
+          <button className="btn small" disabled={busy} onClick={() => run(() => repairStake(st.id), (m) => m)}>Arreglar</button>
+        </div>
+      ))}
+      {stuck.length > 1 && <button className="btn primary block" disabled={busy} onClick={() => run(() => repairAllStakes(), (n) => `Arregladas ${n}`)}>Arreglar todas</button>}
+
+      <div className="sec"><h2>🍻 Quedadas sin terminar</h2><span className="dim">{oldQ.length}</span></div>
+      <div className="dim">Quedadas de días anteriores que nadie terminó.</div>
+      {oldQ.length === 0 && <div className="empty">No hay ninguna. ✅</div>}
+      {oldQ.map((q) => (
+        <div key={q.id} className="card row">
+          <div className="grow"><div className="bold">Quedada del {q.day}</div><div className="dim">{q.members.map(nameById).join(', ')}</div></div>
+          <button className="btn small" disabled={busy} onClick={() => run(() => adminEndQuedada(q.id), 'Terminada')}>Terminar</button>
+        </div>
+      ))}
+
+      <div className="sec"><h2>🔔 Avisos</h2></div>
+      {(() => {
+        const runAt = s.meta.avisos?.runAt as number | undefined;
+        const late = !runAt || Date.now() - runAt > 30 * 60000;
+        return <div className={late ? 'notice' : 'dim'}>{runAt ? `GitHub ha mirado los avisos por última vez ${ago(runAt)}.` : 'Todavía no consta ninguna pasada de GitHub (hace falta subir la carpeta scripts nueva).'}{late && runAt ? ' Es demasiado: mira en GitHub › Actions que «Avisos y Liga» esté activado.' : ''}</div>;
+      })()}
+      <div className="dim">Cuántos móviles tiene activados cada uno. Con 0 no le llega nada: tiene que abrir la app desde el icono de la pantalla de inicio e ir a Ajustes › Activar avisos. Si alguien tiene muchos y no le llegan, borra y que los vuelva a activar.</div>
+      <div className="card list">
+        {s.users.map((u) => {
+          const n = u.tokens?.length ?? 0;
+          return (
+            <div key={u.id} className="li row">
+              <Avatar u={u} size="sm" /><span className="grow bold">{u.name}</span>
+              <div className="col" style={{ alignItems: 'flex-end', gap: 0 }}>
+                <span className={n ? 'green' : 'red'}>{n ? `${n} móvil${n > 1 ? 'es' : ''}` : 'sin avisos'}</span>
+                {u.lastPush && <span className={`small ${u.lastPush.fail && !u.lastPush.ok ? 'red' : 'dim'}`}>{u.lastPush.ok ? `✓ llegó ${ago(u.lastPush.at)}` : `✗ falló ${ago(u.lastPush.at)}${u.lastPush.err ? ` (${u.lastPush.err})` : ''}`}</span>}
+              </div>
+              {n > 0 && <button className="btn small ghost" disabled={busy} onClick={() => confirm(`¿Borrar los móviles guardados de ${u.name}? Tendrá que volver a activar avisos.`) && run(() => adminClearTokens(u.id), 'Borrados')}>Borrar</button>}
+            </div>
+          );
+        })}
+      </div>
     </>
   );
 }
