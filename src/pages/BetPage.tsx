@@ -6,7 +6,7 @@ import { ECO, fmtOdds, maxStakeFor, payoutFor, fmtCoins } from '../lib/economy';
 import { fmtDate, fmtTime } from '../lib/time';
 import {
   placeStake, proposeResult, confirmResult, voteResult, closeVote, cancelBet, duelAccept, duelReject, duelCounter, duelAcceptCounter,
-  roundVote, finishRound, nameById, balanceOf, isLast, unusedPurchase, usePurchase, visibleTo, proposalAccepted, settleBet,
+  roundVote, finishRound, nameById, cashOut, cashoutValue, CASHOUT_GRACE_MIN, balanceOf, isLast, unusedPurchase, usePurchase, visibleTo, proposalAccepted, settleBet,
 } from '../data/actions';
 
 export function BetPage({ id }: { id: string }) {
@@ -24,7 +24,8 @@ export function BetPage({ id }: { id: string }) {
   const [lab, col] = PHASE_LABEL[ph];
   const stakes = stakesOf(s, b.id);
   const mine = stakes.filter((x) => x.uid === uid);
-  const myPaid = mine.find((x) => !x.free);
+  const myPaid = mine.find((x) => !x.free && !x.cashedOut);
+  const myCash = s.stakes.find((x) => x.betId === b.id && x.uid === uid && x.cashedOut);
   const myFree = mine.find((x) => x.free);
   const quedada = b.quedadaId ? s.quedadas.find((q) => q.id === b.quedadaId) : null;
   const isQ = b.kind === 'quedada' || b.kind === 'votacion';
@@ -162,13 +163,17 @@ export function BetPage({ id }: { id: string }) {
               </>
             )}
             {myPaid ? (
-              <div className="chip ok">Has apostado {fmtCoins(myPaid.amount)} a {b.options.find((o) => o.id === myPaid.optionId)?.label} (cuota {fmtOdds(myPaid.odds)})</div>
+              <>
+                <div className="chip ok">Has apostado {fmtCoins(myPaid.amount)} a {b.options.find((o) => o.id === myPaid.optionId)?.label} (cuota {fmtOdds(myPaid.odds)})</div>
+                <CashOut st={myPaid} />
+              </>
             ) : (
               <>
                 <AmountInput value={amount} onChange={setAmount} max={maxNow} />
                 {max != null && <div className="dim">Máximo en esta: {max}{opt && opt.odds < ECO.safeOdds ? ' (es muy clara)' : ''}</div>}
                 <button className="btn primary" disabled={!opt || !amount || busy} onClick={() => run(() => placeStake(b.id, sel!, amount), '¡Apuesta hecha!').then(() => setAmount(0))}>{placeLabel()}</button>
                 {isLast(s, uid) && <div className="dim gold">Vas último: cobras un 10 % extra de lo que ganes.</div>}
+                {myCash && <div className="dim">Retiraste {fmtCoins(myCash.amount)} y recuperaste {fmtCoins(myCash.payout || 0)}. Puedes volver a apostar.</div>}
               </>
             )}
           </div>
@@ -231,5 +236,20 @@ export function BetPage({ id }: { id: string }) {
         ))}
       </Sheet>
     </>
+  );
+}
+
+function CashOut({ st }: { st: import('../types').Stake }) {
+  const s = useApp();
+  const { busy, run } = useAct();
+  const b = s.bets.find((x) => x.id === st.betId)!;
+  const v = cashoutValue(st, b, s.now);
+  if (!v) return null;
+  const grace = s.now - st.createdAt < CASHOUT_GRACE_MIN * 60000;
+  return (
+    <div className="col" style={{ gap: 4 }}>
+      <button className="btn ghost small" disabled={busy} onClick={() => confirm(`¿Retirar la apuesta? Recuperas ${v} de ${st.amount} y deja de contar.`) && run(() => cashOut(st), (n) => `Retirada: +${n}`)}>💸 Retirar apuesta: recuperas {fmtCoins(v)} de {fmtCoins(st.amount)}</button>
+      <div className="dim">{grace ? `Durante los ${CASHOUT_GRACE_MIN} primeros minutos te devuelve todo.` : 'Cuanto más cerca del cierre y menos probable tu opción, menos recuperas.'}</div>
+    </div>
   );
 }

@@ -81,8 +81,15 @@ export function CreateBet({ ideas }: { ideas?: boolean }) {
       <div className="page">
         <button className="btn ghost small" onClick={() => setShowIdeas(true)}>💡 Elegir del banco de ideas</button>
         <div className="field"><label className="label">¿Sobre qué?</label><textarea value={title} placeholder="¿Llegará Jon antes de las 22:00?" onChange={(e) => { setTitle(e.target.value); setIdeaId(null); }} /></div>
-        <div className="field"><label className="label">Opciones</label><Seg value={kind} onChange={setKind} options={[['yesno', 'Sí / No'], ['people', 'Personas'], ['list', 'Lista']]} /></div>
-        {kind === 'list' && <textarea value={list} onChange={(e) => setList(e.target.value)} placeholder={'Una opción por línea\nAntes de las 2\nDe 2 a 4\nDespués de las 4'} />}
+        <div className="field"><label className="label">Opciones</label><Seg value={kind} onChange={setKind} options={[['yesno', 'Sí / No'], ['people', 'Personas'], ['list', 'Otras']]} /></div>
+        {kind === 'yesno' && <div className="dim">Se apuesta a «Sí» o a «No».</div>}
+        {kind === 'people' && <div className="dim">Cada opción es una persona de la cuadrilla: «¿Quién llega el último?».</div>}
+        {kind === 'list' && (
+          <>
+            <div className="dim">Escribe tú las opciones, una en cada línea (mínimo 2). Por ejemplo, para «¿A qué hora vuelve Jon?»:</div>
+            <textarea value={list} onChange={(e) => setList(e.target.value)} placeholder={'Antes de las 2\nDe 2 a 4\nDespués de las 4'} />
+          </>
+        )}
 
         <div className="field">
           <label className="label">¿Es sobre alguien? (no podrá apostar)</label>
@@ -120,48 +127,51 @@ export function CreateBet({ ideas }: { ideas?: boolean }) {
 export function CreateDuel() {
   const s = useApp();
   const { busy, run } = useAct();
-  const [opp, setOpp] = useState('');
-  const [partner, setPartner] = useState('');
-  const [two, setTwo] = useState(false);
+  const [opps, setOpps] = useState<string[]>([]);
+  const [partners, setPartners] = useState<string[]>([]);
   const [statement, setStatement] = useState('');
   const [amount, setAmount] = useState(100);
   const presets = useMemo(() => closePresets(Date.now()), []);
   const [closes, setCloses] = useState(presets[4][1]);
   const others = s.users.filter((u) => u.id !== s.uid);
   const bal = balanceOf(s, s.uid!);
+  const nA = 1 + partners.length;
+  const nB = opps.length;
+  const myPart = amount - Math.floor(amount / nA) * (nA - 1);
+  const toggle = (list: string[], set: (v: string[]) => void, id: string) => set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   return (
     <>
       <Top title="Retar a alguien" backBtn />
       <div className="page">
-        <Seg value={two ? '2' : '1'} onChange={(v) => setTwo(v === '2')} options={[['1', '1 contra 1'], ['2', '2 contra 1']]} />
+        <div className="dim">Cualquier combinación: 1 contra 1, 2 contra 1, 4 contra 4, 7 contra 1… Cada lado pone lo mismo en total y dentro de cada lado se reparte a partes iguales.</div>
         <div className="field">
-          <label className="label">Rival</label>
+          <label className="label">Rivales ({nB})</label>
           <div className="grid3">
             {others.map((u) => {
               const immune = u.immuneUntil && u.immuneUntil > Date.now();
               return (
-                <button key={u.id} className={`opt ${opp === u.id ? 'on' : ''}`} style={{ flexDirection: 'column', gap: 4 }} disabled={!!immune || partner === u.id} onClick={() => setOpp(u.id)}>
+                <button key={u.id} className={`opt ${opps.includes(u.id) ? 'on' : ''}`} style={{ flexDirection: 'column', gap: 4 }} disabled={!!immune || partners.includes(u.id)} onClick={() => toggle(opps, setOpps, u.id)}>
                   <Avatar u={u} size="sm" /><Name u={u} />{immune && <span className="tiny">🛡️ inmune</span>}
                 </button>
               );
             })}
           </div>
         </div>
-        {two && (
-          <div className="field">
-            <label className="label">Tu compañero (pone la mitad)</label>
-            <div className="scrollx">{others.filter((u) => u.id !== opp).map((u) => <button key={u.id} className={`chip ${partner === u.id ? 'on' : ''}`} onClick={() => setPartner(u.id)}>{u.name}</button>)}</div>
-          </div>
-        )}
+        <div className="field">
+          <label className="label">Tu equipo (opcional)</label>
+          <div className="scrollx">{others.filter((u) => !opps.includes(u.id)).map((u) => <button key={u.id} className={`chip ${partners.includes(u.id) ? 'on' : ''}`} onClick={() => toggle(partners, setPartners, u.id)}>{u.name}</button>)}</div>
+        </div>
+        {nB > 0 && <div className="chip ok" style={{ alignSelf: 'flex-start' }}>{nA} contra {nB}</div>}
         <div className="field"><label className="label">El reto</label><textarea value={statement} onChange={(e) => setStatement(e.target.value)} placeholder="Te apuesto a que no sacas un 7 en el examen" /></div>
-        <div className="field"><label className="label">Cuánto pone cada lado</label><AmountInput value={amount} onChange={setAmount} max={two ? bal * 2 : bal} quick={[50, 100, 200, 300]} /></div>
+        <div className="field"><label className="label">Cuánto pone cada lado en total</label><AmountInput value={amount} onChange={setAmount} max={bal * nA} quick={[50, 100, 200, 300]} /></div>
+        {nB > 0 && amount > 0 && <div className="dim">Pones tú {myPart}{nA > 1 ? ` y cada compañero ~${Math.floor(amount / nA)}` : ''}. Cada rival pone ~{Math.floor(amount / nB)}. El lado que gane se lleva las {amount * 2}.</div>}
         <div className="field">
           <label className="label">Hasta cuándo pueden apostar los demás</label>
           <div className="scrollx">{presets.map(([l, t]) => <button key={l} className={`chip ${closes === t ? 'on' : ''}`} onClick={() => setCloses(t)}>{l}</button>)}</div>
         </div>
-        <div className="notice">Tus monedas quedan bloqueadas hasta que se resuelva. Si tu rival se raja, te las devuelve la app y queda en su perfil.</div>
-        <button className="btn primary block" disabled={busy || !opp || (two && !partner)} onClick={() => run(async () => {
-          const id = await createDuel({ opponent: opp, partner: two ? partner : null, amount, statement, closesAt: closes });
+        <div className="notice">Tus monedas quedan bloqueadas hasta que se resuelva. Empieza cuando acepten todos; si alguien se raja, se devuelve todo y queda en su perfil.</div>
+        <button className="btn primary block" disabled={busy || !nB} onClick={() => run(async () => {
+          const id = await createDuel({ opponents: opps, partners, amount, statement, closesAt: closes });
           go(`#/apuesta/${id}`);
         }, 'Reto enviado')}>⚔️ Retar</button>
       </div>

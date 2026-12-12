@@ -2,24 +2,14 @@
 ¿Cuál es la capital de Australia?|Canberra|Sídney|Melbourne|Perth
 ¿Cuántos huesos tiene el cuerpo humano adulto?|206|186|226|212
 ¿En qué año llegó el ser humano a la Luna?|1969|1965|1972|1959
-¿Qué planeta es el más grande del sistema solar?|Júpiter|Saturno|Neptuno|Urano
-¿Quién pintó el Guernica?|Picasso|Dalí|Miró|Goya
-¿Cuál es el símbolo químico del oro?|Au|Ag|Or|Go
-¿En qué ciudad está el Museo Guggenheim que diseñó Frank Gehry en España?|Bilbao|Madrid|Barcelona|Valencia
-¿Cuántos jugadores tiene un equipo de fútbol en el campo?|11|10|12|9
 ¿Qué país tiene más habitantes del mundo?|India|China|Estados Unidos|Indonesia
-¿Cuál es el océano más grande?|Pacífico|Atlántico|Índico|Ártico
-¿Quién escribió Don Quijote de la Mancha?|Cervantes|Lope de Vega|Quevedo|Calderón
 ¿Cuál es el metal más abundante en la corteza terrestre?|Aluminio|Hierro|Cobre|Silicio
 ¿En qué año cayó el Muro de Berlín?|1989|1991|1987|1985
-¿Cuál es la montaña más alta del mundo?|Everest|K2|Kangchenjunga|Aconcagua
 ¿Cuántos corazones tiene un pulpo?|3|1|2|4
 ¿Qué gas respiran las plantas para hacer la fotosíntesis?|Dióxido de carbono|Oxígeno|Nitrógeno|Hidrógeno
 ¿Cuál es la capital de Canadá?|Ottawa|Toronto|Vancouver|Montreal
 ¿Quién compuso la Novena Sinfonía con el Himno a la Alegría?|Beethoven|Mozart|Bach|Brahms
-¿En qué continente está Egipto?|África|Asia|Europa|Oriente Medio
 ¿Cuál es el animal terrestre más rápido?|Guepardo|León|Antílope|Caballo
-¿Cuántos lados tiene un hexágono?|6|5|7|8
 ¿Cuál es el idioma más hablado del mundo como lengua materna?|Chino mandarín|Inglés|Español|Hindi
 ¿Qué científico formuló la teoría de la relatividad?|Einstein|Newton|Bohr|Hawking
 ¿En qué país se encuentra Machu Picchu?|Perú|Bolivia|Ecuador|Chile
@@ -29,39 +19,21 @@
 ¿En qué año empezó la Guerra Civil española?|1936|1931|1939|1934
 ¿Quién fue el primer presidente de Estados Unidos?|George Washington|Abraham Lincoln|Thomas Jefferson|John Adams
 ¿Qué órgano produce la insulina?|Páncreas|Hígado|Riñón|Estómago
-¿Cuál es la capital de Japón?|Tokio|Kioto|Osaka|Seúl
 ¿Qué instrumento tocaba Paco de Lucía?|Guitarra|Piano|Violín|Cajón
-¿Cuántas cuerdas tiene una guitarra española?|6|4|5|7
-¿Qué selección ganó el Mundial de fútbol de 2010?|España|Países Bajos|Alemania|Brasil
-¿Cuál es el estadio del Athletic Club?|San Mamés|Anoeta|Mendizorroza|El Sadar
 ¿En qué año se fundó el Athletic Club?|1898|1902|1910|1889
 ¿Cuál es el planeta más cercano al Sol?|Mercurio|Venus|Marte|Tierra
 ¿Qué vitamina produce el cuerpo con la luz del sol?|Vitamina D|Vitamina C|Vitamina A|Vitamina B12
-¿Cuál es la lengua oficial de Brasil?|Portugués|Español|Brasileño|Inglés
-¿Quién pintó La Gioconda?|Leonardo da Vinci|Miguel Ángel|Rafael|Botticelli
-¿Cuál es la ciudad más poblada de Euskadi?|Bilbao|Vitoria-Gasteiz|Donostia|Barakaldo
-¿Cuál es la capital de Euskadi?|Vitoria-Gasteiz|Bilbao|Donostia|Getxo
 ¿Cuántos continentes se suelen contar habitualmente?|6|5|7|8
 ¿Cuál es el elemento químico más abundante del universo?|Hidrógeno|Helio|Oxígeno|Carbono
-¿Qué país inventó la pizza?|Italia|Grecia|Francia|Estados Unidos
 ¿Quién escribió Cien años de soledad?|García Márquez|Vargas Llosa|Borges|Cortázar
 ¿En qué ciudad se celebraron los Juegos Olímpicos de 1992?|Barcelona|Atlanta|Seúl|Sevilla
 ¿Cuál es el desierto cálido más grande del mundo?|Sáhara|Gobi|Kalahari|Atacama
-¿Cuántos años tiene un siglo?|100|1.000|50|10
 ¿Qué moneda se usa en Reino Unido?|Libra esterlina|Euro|Dólar|Corona
 ¿Cuál es el hueso más largo del cuerpo humano?|Fémur|Tibia|Húmero|Peroné
 ¿Quién descubrió la penicilina?|Alexander Fleming|Louis Pasteur|Marie Curie|Robert Koch
 ¿Cuál es el país de origen del tango?|Argentina|España|Cuba|México
-¿Cuántos puntos vale un triple en baloncesto?|3|2|4|1
-¿En qué país está la Torre Eiffel?|Francia|Bélgica|Italia|Suiza
 ¿Qué animal es el símbolo de WWF?|Oso panda|Koala|Tigre|Elefante
-¿Cuál es la capital de Italia?|Roma|Milán|Venecia|Florencia
-¿Quién escribió Romeo y Julieta?|Shakespeare|Dickens|Cervantes|Molière
-¿Cuántos jugadores hay en un equipo de baloncesto en pista?|5|6|7|4
 ¿En qué año se aprobó la Constitución española actual?|1978|1975|1982|1977
-¿Cuál es la capital de Portugal?|Lisboa|Oporto|Coímbra|Braga
-¿Qué planeta es conocido como el planeta rojo?|Marte|Venus|Júpiter|Mercurio
-¿Cuántas patas tiene una araña?|8|6|10|12
 ¿Qué es el ADN?|Ácido desoxirribonucleico|Ácido dinucleico|Ácido ribonucleico|Proteína nuclear
 ¿Cuál es la velocidad aproximada de la luz?|300.000 km/s|30.000 km/s|3.000 km/s|3 millones de km/s
 ¿Quién fue el autor de La Odisea?|Homero|Sófocles|Platón|Virgilio
@@ -69,48 +41,28 @@
 ¿Cuál es el río que pasa por Bilbao?|Nervión|Bidasoa|Urola|Deba
 ¿Cómo se llama la ría de Bilbao?|Ría del Nervión|Ría de Urdaibai|Ría de Plentzia|Ría de Oka
 ¿Qué famoso puente de Bizkaia es Patrimonio de la Humanidad?|Puente Colgante|Puente de la Salve|Zubizuri|Puente de Deusto
-¿Qué gabarra sale cuando el Athletic gana un título?|La Gabarra|La Txalupa|La Trainera|La Barca
 ¿En qué año ganó el Athletic la Copa del Rey tras 40 años de espera?|2024|2021|2023|2019
 ¿Cuántos jugadores componen un equipo de rugby XV?|15|13|11|12
 ¿Qué tenista español ha ganado más Roland Garros?|Rafa Nadal|Carlos Alcaraz|Carlos Moyà|Juan Carlos Ferrero
-¿Qué deporte practica Jon Rahm?|Golf|Tenis|Pádel|Pelota
-¿En qué ciudad está la Sagrada Familia?|Barcelona|Madrid|Valencia|Sevilla
 ¿Cuál es el país más pequeño del mundo?|Ciudad del Vaticano|Mónaco|San Marino|Liechtenstein
-¿Cuántos días tiene un año bisiesto?|366|365|364|367
 ¿Qué científica ganó dos premios Nobel en ciencias distintas?|Marie Curie|Rosalind Franklin|Ada Lovelace|Lise Meitner
 ¿Cuál es el animal nacional de Australia?|Canguro|Koala|Emú|Ornitorrinco
 ¿En qué país se originaron los Juegos Olímpicos?|Grecia|Italia|Egipto|Turquía
 ¿Qué inventó Isaac Peral?|Submarino|Teléfono|Autogiro|Radio
 ¿Qué inventó Juan de la Cierva?|Autogiro|Submarino|Fregona|Chupa Chups
 ¿Qué invento español sirve para limpiar el suelo?|Fregona|Escoba|Mopa|Aspiradora
-¿Cuál es el plato típico más famoso de Valencia?|Paella|Fabada|Gazpacho|Cocido
 ¿De qué región es típica la fabada?|Asturias|Galicia|Cantabria|León
 ¿Qué es el txakoli?|Un vino blanco|Un queso|Un postre|Un pescado
 ¿Cuál es el ingrediente principal del bacalao al pil pil además del bacalao?|Aceite de oliva|Mantequilla|Nata|Tomate
 ¿Qué es el Idiazabal?|Un queso|Un vino|Un monte|Un río
-¿Cuántos grados tiene un ángulo recto?|90|180|45|360
-¿Cuánto es 7 por 8?|56|54|64|48
 ¿Cuál es la raíz cuadrada de 144?|12|14|11|16
-¿Qué número romano es la C?|100|50|500|1.000
-¿Qué número romano es la M?|1.000|500|100|5.000
-¿Cuál es el primer número primo?|2|1|3|0
-¿Qué es más pesado, un kilo de plomo o un kilo de paja?|Pesan lo mismo|Plomo|Paja|Depende
-¿A cuántos grados hierve el agua al nivel del mar?|100 °C|90 °C|120 °C|80 °C
 ¿Qué es un sismógrafo?|Mide terremotos|Mide la presión|Mide el viento|Mide la lluvia
 ¿Qué capa protege la Tierra de los rayos ultravioleta?|Capa de ozono|Ionosfera|Troposfera|Magnetosfera
-¿Cuál es el satélite natural de la Tierra?|La Luna|Fobos|Titán|Europa
-¿Cuántos planetas hay en el sistema solar?|8|9|7|10
-¿Qué planeta tiene los anillos más visibles?|Saturno|Júpiter|Urano|Neptuno
 ¿Qué animal pone los huevos más grandes?|Avestruz|Emú|Cóndor|Pingüino emperador
 ¿Cuál es el mamífero más grande del mundo?|Ballena azul|Elefante africano|Cachalote|Orca
-¿Qué animal es conocido por cambiar de color?|Camaleón|Iguana|Gecko|Salamandra
 ¿Cuántas alas tiene una abeja?|4|2|6|8
-¿Cuál es el ave que no puede volar y vive en la Antártida?|Pingüino|Avestruz|Kiwi|Dodo
-¿Qué fruta se asocia con Isaac Newton y la gravedad?|Manzana|Pera|Naranja|Plátano
-¿Cuál es la capital de Alemania?|Berlín|Múnich|Fráncfort|Hamburgo
 ¿Cuál es la capital de Marruecos?|Rabat|Casablanca|Marrakech|Fez
 ¿Cuál es la capital de Estados Unidos?|Washington D. C.|Nueva York|Los Ángeles|Chicago
-¿Cuál es la capital de Argentina?|Buenos Aires|Córdoba|Rosario|Montevideo
 ¿Cuál es la capital de Noruega?|Oslo|Estocolmo|Copenhague|Helsinki
 ¿Cuál es la capital de Suiza?|Berna|Zúrich|Ginebra|Basilea
 ¿Cuál es la capital de Turquía?|Ankara|Estambul|Esmirna|Antalya
@@ -118,90 +70,56 @@
 ¿Cuál es la capital de Egipto?|El Cairo|Alejandría|Luxor|Giza
 ¿Cuál es la capital de Nueva Zelanda?|Wellington|Auckland|Christchurch|Queenstown
 ¿Cuál es la capital de Irlanda?|Dublín|Belfast|Cork|Galway
-¿Cuál es la capital de Grecia?|Atenas|Tesalónica|Esparta|Creta
 ¿Cuál es la capital de Polonia?|Varsovia|Cracovia|Gdansk|Praga
 ¿Cuál es la capital de Colombia?|Bogotá|Medellín|Cali|Cartagena
 ¿Cuál es la capital de Navarra?|Pamplona|Tudela|Estella|Logroño
 ¿Cuál es la capital de Cantabria?|Santander|Torrelavega|Laredo|Castro Urdiales
 ¿Qué provincia tiene como capital Donostia?|Gipuzkoa|Bizkaia|Álava|Navarra
 ¿Cuántas comunidades autónomas tiene España?|17|15|19|16
-¿Qué país tiene forma de bota?|Italia|Grecia|Chile|Portugal
 ¿Qué país tiene más islas del mundo?|Suecia|Noruega|Indonesia|Filipinas
 ¿Cuál es el lago más grande de África?|Lago Victoria|Lago Tanganica|Lago Chad|Lago Malawi
 ¿En qué país está el monte Kilimanjaro?|Tanzania|Kenia|Uganda|Etiopía
-¿Qué río atraviesa Londres?|Támesis|Sena|Danubio|Rin
-¿Qué río atraviesa París?|Sena|Loira|Ródano|Támesis
 ¿Qué río pasa por Sevilla?|Guadalquivir|Guadiana|Tajo|Ebro
 ¿Qué río pasa por Zaragoza?|Ebro|Duero|Tajo|Júcar
 ¿Cuál es el pico más alto de España?|Teide|Mulhacén|Aneto|Veleta
 ¿Cuál es el pico más alto de la península?|Mulhacén|Aneto|Teide|Almanzor
 ¿Cuál es el monte más alto de Bizkaia?|Gorbeia|Anboto|Oiz|Pagasarri
 ¿En qué isla está el Teide?|Tenerife|Gran Canaria|La Palma|Lanzarote
-¿Qué mar baña Barcelona?|Mediterráneo|Cantábrico|Atlántico|Adriático
-¿Qué mar baña Bilbao?|Cantábrico|Mediterráneo|Báltico|Norte
 ¿Quién dirigió la película Titanic?|James Cameron|Steven Spielberg|Ridley Scott|Christopher Nolan
 ¿Quién dirigió Todo sobre mi madre?|Pedro Almodóvar|Alejandro Amenábar|Fernando Trueba|Álex de la Iglesia
-¿En qué saga aparece Darth Vader?|Star Wars|Star Trek|El Señor de los Anillos|Dune
-¿Cómo se llama el mago protagonista de la saga de J. K. Rowling?|Harry Potter|Gandalf|Merlín|Ron Weasley
-¿Qué superhéroe es Bruce Wayne?|Batman|Superman|Iron Man|Spider-Man
-¿Qué superhéroe es Peter Parker?|Spider-Man|Batman|Hulk|Thor
 ¿Cómo se llama el hobbit protagonista de El Señor de los Anillos?|Frodo|Bilbo|Sam|Pippin
-¿Qué serie española trata sobre un atraco a la Fábrica de Moneda y Timbre?|La casa de papel|Élite|Vis a vis|El Ministerio del Tiempo
-¿En qué ciudad vive la familia Simpson?|Springfield|Shelbyville|Quahog|South Park
-¿Qué banda británica tenía como miembros a John, Paul, George y Ringo?|The Beatles|The Rolling Stones|Queen|The Who
-¿Quién era el cantante de Queen?|Freddie Mercury|David Bowie|Elton John|Mick Jagger
 ¿Quién canta Despacito junto a Daddy Yankee?|Luis Fonsi|Enrique Iglesias|J Balvin|Maluma
-¿De qué país es la cantante Shakira?|Colombia|México|Argentina|Venezuela
 ¿Qué cantante catalana publicó Motomami?|Rosalía|Aitana|Bad Gyal|Lola Índigo
 ¿Qué grupo vasco cantaba Sarri Sarri?|Kortatu|Fermin Muguruza|Negu Gorriak|Su Ta Gar
 ¿De qué país es el grupo ABBA?|Suecia|Noruega|Dinamarca|Finlandia
-¿Qué instrumento tiene 88 teclas?|Piano|Órgano|Acordeón|Clavecín
 ¿Cuántas notas musicales hay en la escala básica?|7|8|6|12
 ¿Qué país ganó más Mundiales de fútbol?|Brasil|Alemania|Italia|Argentina
 ¿Quién ganó el Mundial de fútbol de 2022?|Argentina|Francia|Croacia|Brasil
 ¿Cuántas Champions ha ganado el Real Madrid hasta 2024?|15|13|14|12
-¿Qué club tiene su estadio en el Camp Nou?|FC Barcelona|Espanyol|Real Madrid|Atlético
 ¿Cómo se llama el estadio de la Real Sociedad?|Reale Arena|San Mamés|Ipurua|El Sadar
-¿Cada cuántos años se celebra un Mundial de fútbol?|4|2|3|5
-¿Cuánto dura un partido de fútbol sin descuento?|90 minutos|80 minutos|100 minutos|60 minutos
 ¿En qué deporte se usa un volante o pluma?|Bádminton|Tenis|Squash|Pádel
 ¿En qué deporte destacó Miguel Induráin?|Ciclismo|Atletismo|Tenis|Natación
 ¿Cuántas veces ganó Induráin el Tour de Francia?|5|4|3|6
 ¿Qué piloto español ha sido dos veces campeón del mundo de Fórmula 1?|Fernando Alonso|Carlos Sainz|Pedro de la Rosa|Marc Gené
 ¿En qué deporte compite Marc Márquez?|Motociclismo|Fórmula 1|Rally|Ciclismo
 ¿Qué deporte vasco se juega con una cesta?|Cesta punta|Remonte|Pala|Frontenis
-¿Qué es una trainera?|Una embarcación de remo|Un tipo de pelota|Un baile|Una comida
 ¿Qué se levanta en el deporte rural vasco harri-jasotzaile?|Piedras|Troncos|Sacos|Carros
 ¿Qué se corta en el deporte rural aizkolari?|Troncos|Piedras|Cuerdas|Hierba
 ¿Cuántos sets hay que ganar en un partido de Grand Slam masculino?|3|2|4|5
-¿En qué deporte se hace un home run?|Béisbol|Críquet|Rugby|Fútbol americano
-¿Qué es un hat-trick en fútbol?|Tres goles de un jugador|Tres asistencias|Tres paradas|Tres tarjetas
 ¿Qué selección ganó la Eurocopa de 2024?|España|Inglaterra|Francia|Italia
 ¿Qué jugador del Athletic marcó en la final de la Eurocopa 2024?|Nico Williams|Iñaki Williams|Oihan Sancet|Dani Vivian
-¿Qué empresa creó el iPhone?|Apple|Samsung|Google|Nokia
 ¿Quién fundó Microsoft junto a Paul Allen?|Bill Gates|Steve Jobs|Mark Zuckerberg|Jeff Bezos
-¿Qué red social fundó Mark Zuckerberg?|Facebook|Twitter|Instagram|TikTok
-¿Qué significa la sigla WWW?|World Wide Web|World Web Wide|Wide World Web|Web World Wide
-¿Qué empresa es dueña de WhatsApp?|Meta|Google|Apple|Microsoft
 ¿En qué año se lanzó el primer iPhone?|2007|2005|2009|2010
 ¿Qué es un byte?|8 bits|4 bits|16 bits|10 bits
 ¿Qué lenguaje se usa para dar estilo a las páginas web?|CSS|HTML|SQL|Python
-¿Qué marca de coches tiene un caballo rampante en su logo?|Ferrari|Lamborghini|Porsche|Maserati
 ¿De qué país es la marca de coches SEAT?|España|Italia|Alemania|Francia
 ¿De qué país es la marca Volvo?|Suecia|Alemania|Noruega|Finlandia
-¿Qué empresa fabrica la consola PlayStation?|Sony|Nintendo|Microsoft|Sega
-¿Cómo se llama el fontanero más famoso de Nintendo?|Mario|Luigi|Wario|Link
 ¿En qué año terminó la Segunda Guerra Mundial?|1945|1944|1939|1950
-¿Quién fue el primer hombre en pisar la Luna?|Neil Armstrong|Buzz Aldrin|Yuri Gagarin|Michael Collins
 ¿Quién fue el primer ser humano en ir al espacio?|Yuri Gagarin|Neil Armstrong|John Glenn|Valentina Tereshkova
-¿En qué año llegó Colón a América?|1492|1488|1500|1512
-¿Qué imperio construyó el Coliseo?|Romano|Griego|Otomano|Persa
 ¿Quién fue el último faraón de Egipto?|Cleopatra|Tutankamón|Ramsés II|Nefertiti
-¿Qué muralla es visible en el norte de China?|La Gran Muralla|La Muralla de Adriano|La Muralla Roja|La Muralla de Ávila
 ¿En qué siglo vivió Napoleón Bonaparte?|XIX|XVII|XVIII|XX
 ¿Qué pueblo vasco fue bombardeado en 1937?|Gernika|Durango|Eibar|Amorebieta
 ¿Quién fue el primer vasco en dar la vuelta al mundo completando la expedición de Magallanes?|Juan Sebastián Elcano|Blas de Lezo|Legazpi|Urdaneta
-¿Qué rey es el actual monarca de España?|Felipe VI|Juan Carlos I|Felipe V|Alfonso XIII
 ¿En qué año entró España en la Comunidad Económica Europea?|1986|1982|1992|1978
 ¿En qué año entró en circulación el euro en monedas y billetes?|2002|1999|2000|2004
 ¿Qué revolución empezó en 1789?|Revolución francesa|Revolución rusa|Revolución industrial|Revolución americana
@@ -209,7 +127,6 @@
 ¿Quién pintó Las Meninas?|Velázquez|Goya|El Greco|Murillo
 ¿Quién pintó La persistencia de la memoria con relojes blandos?|Dalí|Magritte|Miró|Picasso
 ¿Quién esculpió el David de Florencia?|Miguel Ángel|Donatello|Bernini|Rodin
-¿Quién pintó La noche estrellada?|Van Gogh|Monet|Cézanne|Gauguin
 ¿En qué museo está Las Meninas?|Museo del Prado|Museo Reina Sofía|Museo Thyssen|Museo de Bellas Artes de Bilbao
 ¿Qué escultor vasco hizo El Peine del Viento?|Eduardo Chillida|Jorge Oteiza|Agustín Ibarrola|Néstor Basterretxea
 ¿Quién escribió La casa de Bernarda Alba?|Federico García Lorca|Antonio Machado|Miguel Hernández|Valle-Inclán
@@ -222,38 +139,25 @@
 ¿Qué escritor bilbaíno fue rector de la Universidad de Salamanca?|Miguel de Unamuno|Pío Baroja|Blas de Otero|Ramiro de Maeztu
 ¿En qué idioma se escribió originalmente la Biblia del Antiguo Testamento?|Hebreo|Latín|Griego|Arameo
 ¿Cómo termina el refrán «A quien madruga...»?|Dios le ayuda|Todo le sale|Nada le falta|Le va bien
-¿Cómo se dice «gracias» en euskera?|Eskerrik asko|Kaixo|Agur|Mesedez
-¿Cómo se dice «hola» en euskera?|Kaixo|Agur|Egun on|Ondo
-¿Qué significa «egun on» en euskera?|Buenos días|Buenas noches|Hasta luego|Por favor
-¿Qué significa «agur» en euskera?|Adiós|Hola|Gracias|Sí
-¿Qué significa «txakurra» en euskera?|Perro|Gato|Caballo|Pájaro
 ¿Cuál es el plural de «el régimen»?|Los regímenes|Los régimenes|Los regimens|Los régimens
 ¿Cuál es el sinónimo de «efímero»?|Pasajero|Eterno|Enorme|Oscuro
-¿Qué es un palíndromo?|Una palabra que se lee igual al revés|Una palabra muy larga|Un sinónimo|Una palabra extranjera
 ¿Cuál de estas palabras es aguda?|Canción|Árbol|Lápiz|Música
 ¿Qué figura literaria compara usando «como»?|Símil|Metáfora|Hipérbole|Ironía
-¿Cuál es la moneda de Japón?|Yen|Yuan|Won|Rupia
 ¿Cuál es la moneda de Suiza?|Franco suizo|Euro|Corona|Libra
 ¿Cuál es la moneda de México?|Peso mexicano|Dólar|Real|Bolívar
 ¿Qué significa la sigla ONU?|Organización de las Naciones Unidas|Organización Nacional Unida|Oficina de Naciones Unidas|Orden de Naciones Unidas
 ¿Dónde está la sede principal de la ONU?|Nueva York|Ginebra|Bruselas|París
 ¿En qué ciudad está el Parlamento Europeo principal?|Estrasburgo|Bruselas|Luxemburgo|Fráncfort
 ¿Cuántas estrellas tiene la bandera de la Unión Europea?|12|15|27|10
-¿De qué color es la bandera de Japón?|Blanca con círculo rojo|Roja con estrella|Azul y blanca|Roja y amarilla
 ¿Qué colores tiene la ikurriña?|Rojo, verde y blanco|Rojo y amarillo|Azul y blanco|Verde y blanco
-¿Qué país tiene una hoja de arce en la bandera?|Canadá|Suiza|Austria|Nueva Zelanda
 ¿Qué país tiene un dragón en su bandera?|Gales|Escocia|Irlanda|Inglaterra
 ¿Cuántas franjas tiene la bandera de Estados Unidos?|13|50|12|15
-¿Qué órgano del cuerpo bombea la sangre?|Corazón|Pulmón|Hígado|Riñón
-¿Cuál es el órgano más grande del cuerpo humano?|La piel|El hígado|El intestino|El cerebro
 ¿Cuántos dientes tiene un adulto con las muelas del juicio?|32|28|30|36
 ¿Cuántos cromosomas tiene una célula humana?|46|23|48|44
 ¿Qué grupo sanguíneo es el donante universal?|0 negativo|AB positivo|A negativo|B positivo
-¿Qué vitamina abunda en las naranjas?|Vitamina C|Vitamina D|Vitamina K|Vitamina E
 ¿Qué parte del ojo tiene color?|Iris|Pupila|Córnea|Retina
 ¿Cuántos litros de sangre tiene aproximadamente un adulto?|5|3|8|10
 ¿Cuál es el músculo más fuerte del cuerpo en relación a su tamaño?|Masetero|Bíceps|Glúteo|Cuádriceps
-¿Qué es la fórmula H2O?|Agua|Agua oxigenada|Sal|Ozono
 ¿Cuál es la fórmula de la sal común?|NaCl|KCl|H2O|CO2
 ¿Qué gas es el más abundante en la atmósfera terrestre?|Nitrógeno|Oxígeno|Argón|Dióxido de carbono
 ¿Qué partícula tiene carga negativa?|Electrón|Protón|Neutrón|Fotón
@@ -261,42 +165,179 @@
 ¿Quién inventó la bombilla incandescente comercial?|Thomas Edison|Nikola Tesla|Graham Bell|Volta
 ¿Quién inventó el teléfono según la versión más conocida?|Graham Bell|Edison|Marconi|Morse
 ¿Qué unidad mide la intensidad de la corriente eléctrica?|Amperio|Voltio|Vatio|Ohmio
-¿Qué unidad mide la potencia?|Vatio|Julio|Amperio|Newton
-¿A cuántos metros equivale un kilómetro?|1.000|100|10.000|500
-¿Cuántos gramos tiene un kilo?|1.000|100|500|10.000
 ¿Cuántos centímetros tiene una pulgada aproximadamente?|2,54|3,14|1,5|5
-¿Cuántos segundos tiene una hora?|3.600|1.800|6.000|360
 ¿Cuál es el resultado de 15 por 15?|225|215|250|205
 ¿Cuánto es el 20 % de 150?|30|20|25|35
-¿Cuánto suman los ángulos de un triángulo?|180 grados|360 grados|90 grados|270 grados
-¿Cuál es el valor aproximado del número pi?|3,14|2,71|1,61|3,41
-¿Cómo se llama un polígono de 8 lados?|Octógono|Hexágono|Decágono|Heptágono
-¿Qué es un número par?|Divisible entre 2|Divisible entre 3|Primo|Mayor que 10
 ¿Cuál es el resultado de 2 elevado a 10?|1.024|1.000|512|2.048
-¿Qué fruta tiene las semillas por fuera?|Fresa|Kiwi|Frambuesa|Higo
 ¿De qué planta se obtiene el tequila?|Agave|Caña de azúcar|Maíz|Cactus
 ¿De qué cereal se hace principalmente la cerveza?|Cebada|Trigo|Arroz|Maíz
 ¿Qué fruto seco se usa para hacer el turrón de Jijona?|Almendra|Avellana|Nuez|Pistacho
-¿De qué país es típico el sushi?|Japón|China|Corea|Tailandia
 ¿De qué país es típica la moussaka?|Grecia|Turquía|Italia|Líbano
-¿Qué se le añade a la tortilla de patatas en la eterna discusión?|Cebolla|Pimiento|Chorizo|Queso
-¿Qué es un pintxo?|Un tapa sobre pan|Un postre|Un vino|Una salsa
-¿Qué es la sidra?|Bebida de manzana fermentada|Vino de uva|Cerveza de trigo|Licor de pera
 ¿Qué se pesca en Bermeo con fama mundial en conserva?|Bonito|Merluza|Sardina|Atún rojo
 ¿De qué es típico el pastel vasco?|Crema o cereza|Chocolate|Manzana|Queso
 ¿Qué es el pacharán?|Licor de endrinas|Vino dulce|Licor de café|Orujo de hierbas
-¿Qué animal es la base del jamón ibérico?|Cerdo|Jabalí|Vaca|Cordero
-¿Cuántos colores tiene el arcoíris?|7|6|5|8
-¿Qué color resulta de mezclar azul y amarillo?|Verde|Morado|Naranja|Marrón
-¿Qué color resulta de mezclar rojo y blanco?|Rosa|Naranja|Granate|Morado
 ¿Cuántos jugadores tiene un equipo de balonmano en pista?|7|6|5|8
-¿Cuántas casillas tiene un tablero de ajedrez?|64|81|100|49
 ¿Qué pieza del ajedrez solo puede moverse en diagonal?|Alfil|Torre|Caballo|Rey
-¿Cuántas cartas tiene una baraja española de 40?|40|48|52|36
 ¿En qué juego de cartas se dice «órdago»?|Mus|Tute|Chinchón|Brisca
 ¿Cuántos jugadores juegan una partida de mus por parejas?|4|2|6|3
 ¿Qué carta cuenta como un rey en el mus a ocho reyes?|El tres|El dos|El as|La sota
-¿Cuántas caras tiene un dado normal?|6|8|4|12
 ¿Cuánto suman las caras opuestas de un dado?|7|6|8|12
 ¿Cuál es el número más alto en una ruleta europea?|36|38|40|32
 ¿Cuántos números tiene la ruleta europea contando el cero?|37|36|38|40
+¿Cuál es la capital de Kazajistán?|Astana|Almaty|Taskent|Biskek
+¿Cuál es la capital de Myanmar?|Naipyidó|Rangún|Mandalay|Bago
+¿Cuál es la capital de Nigeria?|Abuya|Lagos|Kano|Ibadán
+¿Cuál es la capital de Vietnam?|Hanói|Ho Chi Minh|Hue|Da Nang
+¿Cuál es la capital de Bolivia donde está la sede del Gobierno?|La Paz|Sucre|Santa Cruz|Cochabamba
+¿Cuál es la capital de Sri Lanka donde está el Parlamento?|Sri Jayawardenapura Kotte|Colombo|Kandy|Galle
+¿Cuál es la capital de Eslovenia?|Liubliana|Zagreb|Bratislava|Maribor
+¿Cuál es la capital de Mongolia?|Ulán Bator|Astana|Darjan|Erdenet
+¿Cuál es la capital de Islandia?|Reikiavik|Akureyri|Nuuk|Tórshavn
+¿Cuál es el país con más volcanes activos del mundo?|Indonesia|Japón|Islandia|Chile
+¿Qué país tiene más husos horarios contando sus territorios de ultramar?|Francia|Rusia|Estados Unidos|Reino Unido
+¿Cuál es el lago más profundo del mundo?|Baikal|Tanganica|Titicaca|Superior
+¿Cuál es el río más caudaloso del mundo?|Amazonas|Nilo|Congo|Yangtsé
+¿En qué país está el desierto de Atacama?|Chile|Perú|Argentina|Bolivia
+¿Qué estrecho separa Asia de América?|Estrecho de Bering|Estrecho de Magallanes|Estrecho de Ormuz|Estrecho de Malaca
+¿Cuál es el país más poblado de África?|Nigeria|Etiopía|Egipto|República Democrática del Congo
+¿Qué país tiene la mayor parte de la selva amazónica?|Brasil|Perú|Colombia|Venezuela
+¿En qué país está la ciudad de Tombuctú?|Malí|Níger|Mauritania|Chad
+¿Qué dos países comparten la isla de La Española?|Haití y República Dominicana|Cuba y Haití|Jamaica y Haití|Puerto Rico y República Dominicana
+¿Cuál es el punto más bajo de la superficie terrestre en tierra firme?|Orillas del mar Muerto|Valle de la Muerte|Depresión de Qattara|Mar Caspio
+¿Cuántos países tienen frontera terrestre con España?|5|3|4|2
+¿Cuál es la provincia más extensa de España?|Badajoz|Cáceres|Ciudad Real|Zaragoza
+¿Cuál es la isla más grande del Mediterráneo?|Sicilia|Cerdeña|Chipre|Córcega
+¿Qué país europeo tiene más habitantes sin contar Rusia?|Alemania|Francia|Reino Unido|Italia
+¿En qué año se disolvió la Unión Soviética?|1991|1989|1993|1990
+¿En qué año fue el golpe de Estado del 23-F en España?|1981|1979|1982|1977
+¿Qué tratado de 1494 repartió el Nuevo Mundo entre Castilla y Portugal?|Tordesillas|Utrecht|Westfalia|Zaragoza
+¿En qué batalla de 1805 se enfrentó la flota franco-española a Nelson?|Trafalgar|Lepanto|Waterloo|Abukir
+¿Quién era el emperador de Roma cuando murió Jesús de Nazaret?|Tiberio|Augusto|Nerón|Calígula
+¿En qué año empezó la Primera Guerra Mundial?|1914|1912|1916|1918
+¿Qué archiduque fue asesinado en Sarajevo en 1914?|Francisco Fernando|Maximiliano|Rodolfo|Carlos
+¿Qué faraón tiene la tumba descubierta casi intacta por Howard Carter?|Tutankamón|Ramsés II|Keops|Akenatón
+¿Qué civilización construyó Chichén Itzá?|Maya|Azteca|Inca|Olmeca
+¿Quién fue el primer emperador de China unificada?|Qin Shi Huang|Kublai Kan|Sun Yat-sen|Confucio
+¿En qué siglo se construyó la Alhambra principalmente?|XIV|XI|XVI|IX
+¿Qué rey de Castilla y León mandó traducir obras en la Escuela de Traductores de Toledo?|Alfonso X el Sabio|Fernando III|Pedro I|Sancho IV
+¿En qué año murió Franco?|1975|1973|1977|1978
+¿Qué presidente de EE. UU. firmó la compra de Luisiana?|Thomas Jefferson|George Washington|John Adams|Abraham Lincoln
+¿En qué ciudad se firmó el tratado que creó la Unión Europea en 1992?|Maastricht|Roma|Lisboa|Bruselas
+¿Qué ciudad fue la primera en sufrir una bomba atómica?|Hiroshima|Nagasaki|Tokio|Osaka
+¿Qué país tuvo como primera ministra a Golda Meir?|Israel|India|Reino Unido|Noruega
+¿Cuánto duró la Guerra de los Cien Años aproximadamente?|116 años|100 años|99 años|130 años
+¿Qué elemento químico tiene el símbolo W?|Wolframio|Wolfanio|Vanadio|Itrio
+¿Qué elemento químico tiene el símbolo K?|Potasio|Kriptón|Calcio|Cobalto
+¿Qué elemento químico tiene el símbolo Sn?|Estaño|Estroncio|Selenio|Sodio
+¿Cuál es el único metal líquido a temperatura ambiente?|Mercurio|Galio|Cesio|Bromo
+¿Qué gas noble se usa en los letreros que brillan en rojo anaranjado?|Neón|Argón|Helio|Xenón
+¿Cuál es el número atómico del carbono?|6|12|8|14
+¿Qué orgánulo celular produce la mayor parte de la energía?|Mitocondria|Ribosoma|Aparato de Golgi|Lisosoma
+¿Cuál es el hueso más pequeño del cuerpo humano?|Estribo|Yunque|Martillo|Cóccix
+¿Cuántas cámaras tiene el corazón humano?|4|2|3|6
+¿Qué científico propuso la teoría de la evolución por selección natural?|Charles Darwin|Gregor Mendel|Lamarck|Alfred Russel Wallace
+¿Quién propuso las leyes de la herencia con guisantes?|Gregor Mendel|Charles Darwin|Louis Pasteur|Watson
+¿Qué científico español ganó el Nobel de Medicina en 1906?|Santiago Ramón y Cajal|Severo Ochoa|Gregorio Marañón|Juan Negrín
+¿Qué planeta gira de lado, con el eje casi tumbado?|Urano|Neptuno|Saturno|Venus
+¿Cuál es el planeta más caliente del sistema solar?|Venus|Mercurio|Marte|Júpiter
+¿Cuál es la estrella más cercana a la Tierra después del Sol?|Próxima Centauri|Sirio|Betelgeuse|Vega
+¿Cuántos minutos tarda aproximadamente la luz del Sol en llegar a la Tierra?|8|1|20|45
+¿Cómo se llama la galaxia vecina más grande de la Vía Láctea?|Andrómeda|Triángulo|Sombrero|Magallanes
+¿Qué misión llevó el primer rover a Marte en 1997?|Mars Pathfinder|Curiosity|Viking 1|Spirit
+¿Cuál es la unidad de la resistencia eléctrica?|Ohmio|Voltio|Faradio|Tesla
+¿Qué mide la escala de Mohs?|Dureza de los minerales|Intensidad de terremotos|Velocidad del viento|Acidez
+¿Qué mide la escala Beaufort?|Fuerza del viento|Terremotos|Acidez|Dureza
+¿Cuál es el pH del agua pura a 25 °C?|7|0|14|5
+¿Cuál es el animal con el período de gestación más largo?|Elefante|Ballena azul|Jirafa|Rinoceronte
+¿Cuántos estómagos tiene una vaca?|4|1|2|3
+¿Qué animal tiene las huellas dactilares más parecidas a las humanas?|Koala|Chimpancé|Gorila|Orangután
+¿Cuál es el único mamífero capaz de volar de verdad?|Murciélago|Ardilla voladora|Petauro|Colugo
+¿Cuántos ojos tiene una abeja?|5|2|4|8
+¿Quién escribió La Regenta?|Leopoldo Alas Clarín|Benito Pérez Galdós|Emilia Pardo Bazán|Pío Baroja
+¿Quién escribió Los pazos de Ulloa?|Emilia Pardo Bazán|Rosalía de Castro|Clarín|Galdós
+¿Qué escritor vasco escribió Zalacaín el aventurero?|Pío Baroja|Unamuno|Blas de Otero|Ramiro Pinilla
+¿Quién escribió El nombre de la rosa?|Umberto Eco|Italo Calvino|Dante Alighieri|Alberto Moravia
+¿Quién escribió Crimen y castigo?|Dostoievski|Tolstói|Chéjov|Pushkin
+¿Quién escribió Rayuela?|Julio Cortázar|Jorge Luis Borges|Ernesto Sabato|Mario Vargas Llosa
+¿Qué poeta escribió Veinte poemas de amor y una canción desesperada?|Pablo Neruda|Gabriela Mistral|Octavio Paz|Rubén Darío
+¿Quién escribió La metamorfosis?|Franz Kafka|Thomas Mann|Hermann Hesse|Goethe
+¿Qué escritor español ganó el Nobel de Literatura en 1989?|Camilo José Cela|Vicente Aleixandre|Juan Ramón Jiménez|Jacinto Benavente
+¿Quién escribió Orgullo y prejuicio?|Jane Austen|Charlotte Brontë|Virginia Woolf|Mary Shelley
+¿Quién pintó El jardín de las delicias?|El Bosco|Brueghel|Durero|Van Eyck
+¿Quién pintó Los fusilamientos del 3 de mayo?|Goya|Velázquez|Sorolla|Murillo
+¿Quién pintó El nacimiento de Venus?|Botticelli|Tiziano|Rafael|Caravaggio
+¿Qué pintor se cortó parte de una oreja?|Van Gogh|Gauguin|Monet|Cézanne
+¿A qué movimiento pertenece Claude Monet?|Impresionismo|Cubismo|Surrealismo|Expresionismo
+¿Qué arquitecto diseñó la Ciudad de las Artes y las Ciencias de Valencia?|Santiago Calatrava|Rafael Moneo|Ricardo Bofill|Norman Foster
+¿Qué arquitecto diseñó el metro de Bilbao?|Norman Foster|Santiago Calatrava|Frank Gehry|Zaha Hadid
+¿Quién compuso Las cuatro estaciones?|Vivaldi|Bach|Mozart|Haendel
+¿Quién compuso El Bolero?|Maurice Ravel|Claude Debussy|Manuel de Falla|Isaac Albéniz
+¿Qué compositor se quedó sordo y siguió componiendo?|Beethoven|Mozart|Chopin|Schubert
+¿Quién compuso la ópera Carmen?|Georges Bizet|Verdi|Puccini|Rossini
+¿Quién compuso el Concierto de Aranjuez?|Joaquín Rodrigo|Andrés Segovia|Paco de Lucía|Francisco Tárrega
+¿De qué ciudad es el grupo Arctic Monkeys?|Sheffield|Mánchester|Liverpool|Leeds
+¿Qué grupo publicó el disco The Dark Side of the Moon?|Pink Floyd|Led Zeppelin|The Who|Genesis
+¿Cómo se llamaba el cantante de Nirvana?|Kurt Cobain|Eddie Vedder|Chris Cornell|Layne Staley
+¿Cuál fue la primera película de habla no inglesa en ganar el Óscar a mejor película?|Parásitos|Roma|Amour|La vida es bella
+¿Quién dirigió El laberinto del fauno?|Guillermo del Toro|Alfonso Cuarón|Alejandro González Iñárritu|Juan Antonio Bayona
+¿Quién dirigió Ocho apellidos vascos?|Emilio Martínez-Lázaro|Borja Cobeaga|Álex de la Iglesia|Julio Medem
+¿Qué director bilbaíno dirigió El día de la Bestia?|Álex de la Iglesia|Enrique Urbizu|Juanma Bajo Ulloa|Julio Medem
+¿Qué actor español ganó el Óscar por No es país para viejos?|Javier Bardem|Antonio Banderas|Eduard Fernández|Luis Tosar
+¿Cuál fue la primera película de Pixar?|Toy Story|Bichos|Monstruos S. A.|Buscando a Nemo
+¿En qué ciudad transcurre la serie Breaking Bad?|Albuquerque|Phoenix|El Paso|Las Vegas
+¿Qué serie tiene como familia protagonista a los Stark y los Lannister?|Juego de Tronos|The Witcher|Vikingos|Los Tudor
+¿Quién tiene el récord de más goles en un año natural?|Lionel Messi|Cristiano Ronaldo|Gerd Müller|Pelé
+¿Qué selección ganó el primer Mundial de fútbol en 1930?|Uruguay|Argentina|Brasil|Italia
+¿Qué país organizó el Mundial de fútbol de 1982?|España|Italia|México|Argentina
+¿Cuál es el máximo goleador histórico del Athletic Club?|Telmo Zarra|Aritz Aduriz|Dani|Iñaki Williams
+¿En qué temporada bajó a Segunda el Athletic Club por primera vez?|Nunca ha bajado|1994-95|1978-79|2006-07
+¿Cuántos jugadores hay en un equipo de waterpolo en el agua contando el portero?|7|6|8|5
+¿Cuánto mide la distancia de una maratón?|42,195 km|40 km|42 km|41,195 km
+¿En qué ciudad se celebraron los primeros Juegos Olímpicos modernos?|Atenas|París|Londres|Estocolmo
+¿Qué ciclista español ganó el Tour en 1988?|Pedro Delgado|Miguel Induráin|Carlos Sastre|Alberto Contador
+¿Cuántos puntos vale el balón negro en el snooker?|7|5|6|10
+¿Qué equipo de la NBA tiene más anillos junto a los Lakers?|Boston Celtics|Chicago Bulls|Golden State Warriors|San Antonio Spurs
+¿Qué lenguaje de programación creó Guido van Rossum?|Python|Java|Ruby|Perl
+¿Qué significa la sigla CPU?|Unidad central de procesamiento|Unidad de control personal|Procesador de uso común|Centro de procesos unificados
+¿En qué año se fundó Google?|1998|1996|2001|1994
+¿Qué empresa creó el sistema Android antes de que la comprara Google?|Android Inc.|Nokia|Samsung|HTC
+¿Qué científica es considerada la primera programadora de la historia?|Ada Lovelace|Grace Hopper|Hedy Lamarr|Marie Curie
+¿Qué codificación usa 7 bits para representar caracteres en inglés?|ASCII|UTF-8|Unicode|EBCDIC
+¿Cuánto es 13 al cuadrado?|169|156|144|196
+¿Cuántos números primos hay entre 1 y 20?|8|7|9|6
+¿Cuánto suman los ángulos interiores de un hexágono?|720 grados|540 grados|360 grados|900 grados
+¿Qué número sigue en la serie de Fibonacci 1, 1, 2, 3, 5, 8, 13…?|21|18|20|26
+¿Cuál es el número romano MCMXC?|1990|1910|2090|1890
+¿Cuál es la moneda de Polonia?|Esloti|Corona|Florín|Leu
+¿Cuál es la moneda de la India?|Rupia|Rand|Ringgit|Taka
+¿Cuál es la moneda de Sudáfrica?|Rand|Rupia|Naira|Chelín
+¿Qué país usa el won como moneda?|Corea del Sur|Japón|China|Tailandia
+¿Qué idioma tiene más hablantes nativos en la India?|Hindi|Bengalí|Tamil|Urdu
+¿En qué país se habla el afrikáans?|Sudáfrica|Kenia|Nigeria|Países Bajos
+¿Qué idioma es oficial en Andorra?|Catalán|Francés|Castellano|Occitano
+¿En qué país es oficial el romanche?|Suiza|Austria|Rumanía|Italia
+¿Qué país tiene el himno nacional sin letra oficial además de España?|Bosnia y Herzegovina|Portugal|Grecia|Italia
+¿Qué país tiene una bandera que no es rectangular?|Nepal|Bután|Suiza|Vaticano
+¿Qué significa «mendi» en euskera?|Monte|Río|Casa|Mar
+¿Qué significa «etxea» en euskera?|La casa|El pueblo|La puerta|La cocina
+¿Qué significa «ur» en euskera?|Agua|Fuego|Tierra|Aire
+¿Cómo se dice «mañana» (el día siguiente) en euskera?|Bihar|Gaur|Atzo|Gero
+¿Qué número es «hamar» en euskera?|10|8|100|12
+¿Qué número es «hogei» en euskera?|20|12|30|40
+¿Qué significa «zorionak»?|Felicidades|Gracias|Lo siento|Bienvenido
+¿Cómo se llama la Academia de la Lengua Vasca?|Euskaltzaindia|Euskaltegi|Eusko Ikaskuntza|Labayru
+¿En qué año se fundó la Universidad de Deusto?|1886|1901|1968|1932
+¿Quién fue el primer lehendakari, en 1936?|José Antonio Aguirre|Manuel Irujo|Jesús María Leizaola|Juan Ajuriaguerra
+¿Cómo se llama la zona junto a la ría donde están el Guggenheim y el Euskalduna?|Abandoibarra|Zorrotzaurre|Olabeaga|Deusto
+¿Cómo se llama el puente peatonal de Calatrava en Bilbao?|Zubizuri|Euskalduna|La Salve|Deusto
+¿En qué año se inauguró el metro de Bilbao?|1995|1992|1999|1988
+¿En qué año se inauguró el Museo Guggenheim de Bilbao?|1997|1995|1999|1993
+¿Qué escultura de un perro gigante de flores está frente al Guggenheim?|Puppy|Mamá|Tulips|Flower Dog
+¿Cómo se llama la araña gigante de Louise Bourgeois en Bilbao?|Mamá|Araña|Louise|Aracne
+¿Qué municipio vizcaíno es famoso por su ermita de San Juan de Gaztelugatxe?|Bermeo|Bakio|Mundaka|Lekeitio
+¿Qué fiesta de Bilbao tiene como símbolo a Marijaia?|Aste Nagusia|Semana Grande de Donostia|San Fermín|Fiestas de la Blanca
+¿Qué es un txoko?|Un local de socios para cocinar y comer|Un bar de pintxos|Un frontón|Una sidrería
+¿Qué es el kalimotxo?|Vino tinto con refresco de cola|Sidra con limón|Cerveza con gaseosa|Txakoli con cola
+¿Cuál es el ingrediente principal de la marmitako?|Bonito|Bacalao|Merluza|Chipirones
+¿Qué da el color negro a los chipirones en su tinta?|Tinta de calamar|Tomate|Pimiento choricero|Aceite de oliva
+¿Qué pimiento seco se usa en la salsa vizcaína?|Choricero|De Padrón|Del piquillo|De Gernika

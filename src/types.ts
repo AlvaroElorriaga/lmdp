@@ -28,6 +28,8 @@ export type Wallet = {
   gamesEarned?: number;
   casinoDay?: string;
   casinoPlays?: number;
+  liveDay?: string;
+  liveEarned?: number;
 };
 
 export type Option = { id: string; label: string; prob: number; odds: number; note?: string };
@@ -85,6 +87,7 @@ export type Stake = {
   createdAt: number;
   settled?: boolean;
   payout?: number;
+  cashedOut?: boolean;
 };
 
 export type Quedada = {
@@ -97,7 +100,14 @@ export type Quedada = {
   members: string[];
   launched: number;
   extra?: number;
+  endedAt?: number | null;
+  slots?: Record<string, QuedadaSlot>;
 };
+
+/** Una de las 3 apuestas de la noche: se vota entre 5 preguntas. */
+export type QuedadaSlot = { options: string[]; votes: Record<string, string>; openedAt: number; by: string; betId?: string | null };
+
+export type WorldRound = { id: string; day: string; photo: string; lat: number; lng: number; credit: string; license: string; page: string; title: string; createdAt: number };
 
 export type Match = {
   id: string;
@@ -140,3 +150,28 @@ export type PredAnswer = { id: string; week: string; uid: string; answers: numbe
 export type Stock = { id: string; price: number; history: { week: string; price: number }[]; week: string };
 export type Holding = { id: string; season: string; uid: string; target: string; qty: number; cost: number };
 export type StockTrade = { id: string; season: string; week: string; uid: string; target: string; qty: number; price: number; at: number };
+
+/** Juegos en directo de la quedada. */
+export type LiveGame = {
+  id: string;
+  day: string;
+  quedadaId: string;
+  type: 'precio' | 'reflejos' | 'impostor' | 'mision';
+  by: string;
+  createdAt: number;
+  players: string[];
+  status: 'playing' | 'voting' | 'review' | 'done';
+  coins?: Record<string, number>;
+  // El Precio Justo
+  q?: string; unit?: string; guesses?: Record<string, number>; real?: number | null; winners?: string[];
+  // Reflejos (ms de reacción; -1 = se adelantó)
+  delayMs?: number; goAt?: number | null; times?: Record<string, number>;
+  // Impostor
+  word?: string; cat?: string; hint?: boolean; impostor?: string; starter?: string; votes?: Record<string, string>; caught?: boolean | null;
+  // Misión secreta: misiones de cada uno, acusaciones y votos de «¿vale?» (clave `${uid}_${n}` → uid → sí/no)
+  missions?: Record<string, MisionSlot[]>;
+  accusations?: { by: string; target: string; n: number; guess: number; ok: boolean; at: number }[];
+  checks?: Record<string, Record<string, boolean>>;
+};
+
+export type MisionSlot = { m: number; lvl: 1 | 2 | 3; state: 'active' | 'done' | 'burned'; at: number; doneAt?: number | null; burnedBy?: string | null };

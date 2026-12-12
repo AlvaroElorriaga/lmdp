@@ -5,7 +5,7 @@ import { MapPick, type Pt } from '../components/MapPick';
 import { readPhoto } from '../lib/photo';
 import {
   canUploadGeo, uploadGeo, guessGeo, geoAuthorFor, earnGame, surpriseStart, clickSurprise, nameById, unusedPurchase, usePurchase,
-  predDeadline, predPayDay, answerPreds, setPredAnswer, payPreds, walletOf,
+  predDeadline, predPayDay, answerPreds, setPredAnswer, payPreds, walletOf, ensureWorldRound, guessWorld,
 } from '../data/actions';
 import { TRIVIA } from '../content/content';
 import WORDS from '../content/palabras-dia.json';
@@ -28,7 +28,7 @@ export function Juegos() {
   const pw = s.predWeeks.find((p) => p.week === s.week);
   const predDone = s.predAnswers.some((a) => a.week === s.week && a.uid === s.uid);
   const cards: [string, string, string, string, boolean][] = [
-    ['geo', '📸', 'Dónde y cuándo', geo ? (geo.author === s.uid ? 'Tu foto de hoy' : geoDone ? 'Hecho hoy' : `Foto de ${nameById(geo.author)}`) : canUploadGeo(s).ok ? 'Sube la foto de hoy' : `Hoy sube ${nameById(geoAuthorFor(s, s.today))}`, !!geo && !geoDone && geo.author !== s.uid],
+    ['mundo', '🌍', '¿Dónde es?', g('mundo') ? `${g('mundo')!.score.toLocaleString('es-ES')} puntos hoy` : 'Una foto del mundo', !g('mundo')],
     ['trivial', '🧠', 'Trivial', g('trivial') ? `${g('trivial')!.score}/10 hoy` : '10 preguntas', !g('trivial')],
     ['palabra', '🔤', 'Palabra del día', g('palabra') ? (g('palabra')!.score <= 6 ? `En ${g('palabra')!.score}` : 'Fallada') : '6 intentos', !g('palabra')],
     ['sorpresa', '🔔', 'Notificación sorpresa', g('sorpresa') ? `+${g('sorpresa')!.coins} hoy` : sLive ? '¡Está sonando!' : s.now < sStart ? 'Hoy aún no ha sonado' : 'Hoy ya pasó', sLive],
@@ -48,6 +48,7 @@ export function Juegos() {
         </div>
         <div className="sec"><h2>Más</h2></div>
         <div className="grid2">
+          <button className={`card tap game ${!!geo && !geoDone && geo.author !== s.uid ? 'hl' : ''}`} style={{ textAlign: 'left' }} onClick={() => go('#/juego/geo')}><span className="em">📸</span><span className="bold">Fotos de amigos</span><span className="dim">{geo ? (geo.author === s.uid ? 'Tu foto de hoy' : geoDone ? 'Hecho hoy' : `Foto de ${nameById(geo.author)}`) : canUploadGeo(s).ok ? 'Sube la foto de hoy' : `Hoy sube ${nameById(geoAuthorFor(s, s.today))}`}</span></button>
           <button className="card tap game" style={{ textAlign: 'left' }} onClick={() => go('#/casino')}><span className="em">🎰</span><span className="bold">Casino</span><span className="dim">{ECO.casinoPlays} jugadas al día</span></button>
           <button className="card tap game" style={{ textAlign: 'left' }} onClick={() => go('#/acciones')}><span className="em">📈</span><span className="bold">Acciones</span><span className="dim">Invierte en tus amigos</span></button>
         </div>
@@ -80,7 +81,7 @@ export function GeoGame() {
   const mine = round && s.geoGuesses.find((g) => g.round === round.id && g.uid === s.uid);
   return (
     <>
-      <Top title="Dónde y cuándo" backBtn />
+      <Top title="Fotos de amigos" backBtn />
       <div className="page">
         {!round && (
           <div className="card col">
@@ -138,6 +139,69 @@ export function GeoGame() {
           </button>
         ))}
       </div>
+    </>
+  );
+}
+
+/* ---------------- ¿Dónde es? (mundo) ---------------- */
+
+export function WorldGame() {
+  const s = useApp();
+  const { busy, run } = useAct();
+  const [pin, setPin] = useState<Pt | null>(null);
+  const [err, setErr] = useState('');
+  const round = s.worldRounds.find((r) => r.day === s.today);
+  useEffect(() => {
+    if (round || !s.me) return;
+    setErr('');
+    ensureWorldRound().catch((e) => setErr(e.message || 'No se ha podido cargar la foto'));
+  }, [round?.id, s.me?.id]);
+  const mine = round && s.geoGuesses.find((g) => g.round === `${round.day}w` && g.uid === s.uid);
+  const all = round ? s.geoGuesses.filter((g) => g.round === `${round.day}w`).sort((a, b) => b.score - a.score) : [];
+  const prev = [...s.worldRounds].filter((r) => r.day !== s.today).sort((a, b) => b.day.localeCompare(a.day)).slice(0, 7);
+  const [zoom, setZoom] = useState(false);
+  return (
+    <>
+      <Top title="¿Dónde es?" backBtn />
+      <div className="page">
+        {!round ? (
+          <div className="card col center">
+            {err ? <><div className="red">{err}</div><button className="btn" onClick={() => { setErr(''); ensureWorldRound().catch((e) => setErr(e.message)); }}>Reintentar</button></> : <div className="dim">Buscando la foto de hoy…</div>}
+          </div>
+        ) : (
+          <>
+            <img className="photo" src={round.photo} onClick={() => setZoom(true)} style={{ cursor: 'zoom-in' }} />
+            <div className="tiny dim">Foto: {round.credit} · {round.license} · Wikimedia Commons</div>
+            {mine ? (
+              <>
+                <div className="card col">
+                  <div className="bold">{mine.score.toLocaleString('es-ES')} puntos · a {fmtDist(mine.dist)}</div>
+                  <div className="dim">Era: {round.title}{round.page && <> · <a href={round.page} target="_blank" rel="noreferrer">ver la foto</a></>}</div>
+                </div>
+                <MapPick points={[{ lat: round.lat, lng: round.lng, color: '#3ddc84', label: '✓' }, ...all.map((g) => ({ lat: g.lat, lng: g.lng, color: s.userMap[g.uid]?.color, label: s.userMap[g.uid]?.name }))]} lines={all.map((g) => [{ lat: round.lat, lng: round.lng }, g] as [Pt, Pt])} center={{ lat: round.lat, lng: round.lng }} zoom={3} />
+                <div className="card list">{all.map((g) => <div key={g.id} className="li"><Person uid={g.uid} sub={fmtDist(g.dist)} right={<b className="num">{g.score.toLocaleString('es-ES')}</b>} /></div>)}</div>
+              </>
+            ) : (
+              <>
+                <div className="dim">Toca el mapa donde crees que se hizo la foto. Una sola oportunidad. Hasta 5.000 puntos según lo cerca que caigas (hasta 50 monedas).</div>
+                <MapPick value={pin} onPick={setPin} center={{ lat: 25, lng: 0 }} zoom={1} />
+                <button className="btn primary" disabled={busy || !pin} onClick={() => run(() => guessWorld(round, pin!), (r) => `${r.score.toLocaleString('es-ES')} puntos · a ${fmtDist(r.dist)} · +${r.coins} monedas`)}>Enviar</button>
+              </>
+            )}
+          </>
+        )}
+        {prev.length > 0 && <div className="sec"><h2>Días anteriores</h2></div>}
+        {prev.map((r) => {
+          const gs = s.geoGuesses.filter((g) => g.round === `${r.day}w`).sort((a, b) => b.score - a.score);
+          return (
+            <div key={r.id} className="card row">
+              <img src={r.photo} style={{ width: 64, height: 48, objectFit: 'cover', borderRadius: 8 }} />
+              <div className="grow"><div className="bold">{fmtDayId(r.day)} · {r.title}</div><div className="dim">{gs[0] ? `Ganó ${nameById(gs[0].uid)} (${fmtDist(gs[0].dist)})` : 'Nadie jugó'}</div></div>
+            </div>
+          );
+        })}
+      </div>
+      {zoom && round && <div onClick={() => setZoom(false)} style={{ position: 'fixed', inset: 0, background: '#000', zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><img src={round.photo} style={{ maxWidth: '100%', maxHeight: '100%' }} /></div>}
     </>
   );
 }

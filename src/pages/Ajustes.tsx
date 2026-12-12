@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApp } from '../data/store';
 import { Top, useAct, Toggle, Avatar } from '../components/ui';
-import { backend } from '../data/backend';
+import { backend, newId } from '../data/backend';
 import { demoReset } from '../data/backend';
 import { buildDemo } from '../data/demo';
 import { demoMode } from '../firebase';
@@ -46,7 +46,13 @@ export function Ajustes() {
           {st === 'unsupported' && <div className="dim">Este navegador no admite avisos.</div>}
           {st === 'denied' && <div className="notice">Has bloqueado los avisos. Actívalos en los ajustes del móvil para esta app.</div>}
           {(st === 'default' || (st === 'granted' && !hasToken)) && <button className="btn primary" disabled={busy} onClick={() => run(() => enablePush(me.id), 'Avisos activados')}>Activar avisos en este móvil</button>}
-          {st === 'granted' && hasToken && <div className="chip ok">Activados en este móvil</div>}
+          {st === 'granted' && hasToken && (
+            <>
+              <div className="chip ok">Activados en este móvil</div>
+              <button className="btn ghost small" disabled={busy} onClick={() => run(() => backend.set('outbox', newId(), { at: Date.now(), to: [me.id], cat: 'prueba', title: '🔔 Aviso de prueba', body: 'Si lees esto, los avisos de LMDP te llegan bien.', url: '#/ajustes' }), 'Enviado. Debería llegarte en unos minutos (GitHub lo manda cada 5-15 minutos).')}>Mandarme un aviso de prueba</button>
+            </>
+          )}
+          {!demoMode && <div className="dim">Los avisos no son al instante: los manda GitHub cada 5 minutos, y a veces se retrasa hasta 15. Cada móvil se activa por separado.</div>}
           {NOTIF_CATS.map(([k, l]) => (
             <div key={k} className="row"><span className="grow">{l}</span><Toggle on={notif[k] !== false} onChange={(v) => backend.update('users', me.id, { [`notif.${k}`]: v })} /></div>
           ))}

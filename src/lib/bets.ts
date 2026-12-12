@@ -23,7 +23,7 @@ export const PHASE_LABEL: Record<Phase, [string, string]> = {
 export const KIND_LABEL: Record<string, string> = { normal: 'Apuesta', quedada: 'Quedada', votacion: 'Ronda', duel: 'Duelo', match: 'Liga', reto: 'Reto' };
 
 export function stakesOf(s: State, betId: string): Stake[] {
-  return s.stakes.filter((x) => x.betId === betId);
+  return s.stakes.filter((x) => x.betId === betId && !x.cashedOut);
 }
 
 export function potOf(s: State, b: Bet) {

@@ -78,7 +78,8 @@ export function Porra() {
   const [add, setAdd] = useState(false);
   const [f, setF] = useState({ home: '', away: '', date: '', jornada: '' });
   // Solo la jornada en curso (la del primer partido sin resultado); los añadidos a mano siempre.
-  const firstOpen = s.matches.find((m) => !m.result && m.source === 'football-data');
+  const lig = s.matches.filter((m) => !m.result && m.source === 'football-data');
+  const firstOpen = lig.find((m) => m.kickoff > s.now - 3 * 3600000) ?? lig[0];
   const curJ = firstOpen?.jornada;
   const next = s.matches.filter((m) => (m.source === 'football-data' ? curJ != null && m.jornada === curJ : !m.result || !m.paid));
   const past = s.matches.filter((m) => m.result).reverse();

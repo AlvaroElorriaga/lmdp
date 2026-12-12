@@ -7,7 +7,7 @@ export const NOTIF_CATS: [string, string][] = [
   ['apuestas', 'Apuestas nuevas'],
   ['quedada', 'Quedada y apuestas en directo'],
   ['resultados', 'Resultados y confirmaciones'],
-  ['geo', 'Foto nueva de «Dónde y cuándo»'],
+  ['geo', 'Foto nueva de amigos'],
   ['sorpresa', 'Notificación sorpresa'],
   ['porra', 'Porra de la jornada'],
   ['tienda', 'Privilegios canjeados'],

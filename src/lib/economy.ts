@@ -16,6 +16,7 @@ export const ECO = {
   liveMinutes: 10,
   rescue: 0.1, // +10 % sobre lo que gane el último
   gamesDailyCap: 150,
+  liveDailyCap: 300, // máximo por noche con los juegos en directo
   casinoPlays: 20,
   casinoMaxBet: 50,
   confirmsNeeded: 2, // además del que propone

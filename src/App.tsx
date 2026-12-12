@@ -11,10 +11,11 @@ import { CreateBet, CreateDuel } from './pages/Create';
 import { QuedadaPage } from './pages/QuedadaPage';
 import { Porra } from './pages/Porra';
 import { RankingPage, Tienda, Muro, Perfil } from './pages/Ranking';
-import { Juegos, GeoGame, Trivia, Wordle, Sorpresa, Predicciones } from './pages/Juegos';
+import { Juegos, GeoGame, WorldGame, Trivia, Wordle, Sorpresa, Predicciones } from './pages/Juegos';
 import { Casino } from './pages/Casino';
 import { Acciones } from './pages/Acciones';
 import { Ajustes, ProfileForm } from './pages/Ajustes';
+import { LivePage } from './pages/Directo';
 
 function Login() {
   const s = useApp();
@@ -50,7 +51,7 @@ function Tabs() {
   const tab = r[0] ?? '';
   const n = todo(s).length;
   const t = (id: string, path: string, ic: string, label: string, dot?: number) => (
-    <button className={tab === id || (id === '' && ['apuesta', 'crear', 'duelo', 'quedada'].includes(tab)) || (id === 'juegos' && ['juego', 'casino', 'acciones'].includes(tab)) || (id === 'ranking' && ['tienda', 'muro', 'perfil', 'ajustes'].includes(tab)) ? 'on' : ''} onClick={() => go(path)}>
+    <button className={tab === id || (id === '' && ['apuesta', 'crear', 'duelo', 'quedada', 'directo'].includes(tab)) || (id === 'juegos' && ['juego', 'casino', 'acciones'].includes(tab)) || (id === 'ranking' && ['tienda', 'muro', 'perfil', 'ajustes'].includes(tab)) ? 'on' : ''} onClick={() => go(path)}>
       <span className="ic">{ic}</span>{label}{dot ? <span className="dot">{dot}</span> : null}
     </button>
   );
@@ -72,10 +73,12 @@ function Router() {
     case 'crear': return <CreateBet ideas={b === 'ideas'} />;
     case 'duelo': return <CreateDuel />;
     case 'quedada': return <QuedadaPage />;
+    case 'directo': return <LivePage id={b} />;
     case 'porra': return <Porra />;
     case 'juegos': return <Juegos />;
     case 'juego':
       if (b === 'geo') return <GeoGame />;
+      if (b === 'mundo') return <WorldGame />;
       if (b === 'trivial') return <Trivia />;
       if (b === 'palabra') return <Wordle />;
       if (b === 'sorpresa') return <Sorpresa />;

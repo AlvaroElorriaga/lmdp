@@ -7,8 +7,10 @@ import { seeded, shuffle, pick } from '../lib/rand';
 import { QUEDADA_TEMPLATES, CANCIONES, type OptSpec, type Template } from '../content/plantillas';
 import { SHOP, NAME_COLORS, type ShopItem } from '../content/tienda';
 import { PRED_BANK } from '../content/predicciones';
-import type { Bet, Match, Option, Purchase, Quedada, Stake, User, Wallet, GeoRound, PredWeek, Stock } from '../types';
+import type { Bet, Match, Option, Purchase, Quedada, Stake, User, Wallet, GeoRound, PredWeek, Stock, WorldRound, LiveGame, MisionSlot } from '../types';
+import { impostorWords, MISIONES, MISION_COINS } from '../content/directo';
 import { demoMode } from '../firebase';
+import { findWorldPhoto } from '../lib/world';
 
 const S = (): State => live.s!;
 const me = () => S().uid!;
@@ -190,7 +192,7 @@ export function visibleTo(b: Bet, uid: string) {
 }
 
 export function myQuedada(s: State, uid = s.uid!) {
-  return s.quedadas.find((q) => q.members.includes(uid) && Date.now() - q.startedAt < 12 * HOUR) ?? null;
+  return s.quedadas.find((q) => q.members.includes(uid) && !q.endedAt && Date.now() - q.startedAt < 12 * HOUR) ?? null;
 }
 
 export async function placeStake(betId: string, optionId: string, amount: number, free = false) {
@@ -214,7 +216,8 @@ export async function placeStake(betId: string, optionId: string, amount: number
   await backend.tx(async (t) => {
     const b = (await t.get('bets', betId)) as Bet | null;
     if (!b || !betIsOpen(b)) fail('La apuesta ya está cerrada');
-    if (await t.get('stakes', stakeId)) fail(free ? 'Ya has hecho tu pronóstico' : 'Ya has apostado en esta');
+    const prev = await t.get('stakes', stakeId);
+    if (prev && !prev.cashedOut) fail(free ? 'Ya has hecho tu pronóstico' : 'Ya has apostado en esta');
     const w = await t.get('wallets', wid(s.season, uid));
     const bal = w?.balance ?? ECO.startBalance;
     if (!free) {
@@ -229,10 +232,45 @@ export async function placeStake(betId: string, optionId: string, amount: number
   });
 }
 
+/* ---------------- Retirar apuesta (cash out) ---------------- */
+
+export const CASHOUT_GRACE_MIN = 5;
+
+/** Lo que te devuelven si retiras: todo en los primeros 5 minutos; después, menos
+ *  cuanto más cerca esté el cierre y cuanto menos probable sea tu opción. Nunca ganas. */
+export function cashoutValue(st: Stake, b: Bet, now = Date.now()) {
+  if (st.free || st.amount <= 0 || st.settled || st.cashedOut || b.status !== 'open' || now >= b.closesAt) return 0;
+  if (now - st.createdAt < CASHOUT_GRACE_MIN * 60000) return st.amount;
+  const span = Math.max(1, b.closesAt - st.createdAt);
+  const t = Math.max(0, Math.min(1, (b.closesAt - now) / span));
+  const p = b.options.find((o) => o.id === st.optionId)?.prob ?? 0.5;
+  return Math.floor(st.amount * (0.4 + 0.5 * t) * (0.75 + 0.25 * p));
+}
+
+export async function cashOut(st: Stake) {
+  const s = S();
+  const uid = me();
+  if (st.uid !== uid) fail('No es tu apuesta');
+  const b = s.bets.find((x) => x.id === st.betId);
+  if (!b) fail('No encuentro la apuesta');
+  const value = cashoutValue(st, b!);
+  if (!value) fail('Ya no se puede retirar');
+  await backend.tx(async (t) => {
+    const cur = (await t.get('stakes', st.id)) as Stake | null;
+    const bet = (await t.get('bets', st.betId)) as Bet | null;
+    if (!cur || cur.settled || cur.cashedOut || !bet || !betIsOpen(bet)) fail('Ya no se puede retirar');
+    const ws = await readWallets(t, s.season, [uid]);
+    t.update('stakes', st.id, { settled: true, cashedOut: true, payout: value, settledAt: Date.now() });
+    credit(t, s.season, ws, uid, value);
+  });
+  await feedAdd(`${nameById(uid)} retira su apuesta de «${b!.title}» y recupera ${value} de ${st.amount}`, 'cashout', { betId: b!.id });
+  return value;
+}
+
 /** Reparte una apuesta (también duelos). Solo se ejecuta una vez. */
 export async function settleBet(betId: string, optionId: string, how: string) {
   const s = S();
-  const stakes = s.stakes.filter((x) => x.betId === betId && !x.settled);
+  const stakes = s.stakes.filter((x) => x.betId === betId && !x.settled && !x.cashedOut);
   const lastUid = ranking(s);
   const last = lastUid.length > 1 ? lastUid[lastUid.length - 1].uid : null;
   let winners: string[] = [];
@@ -395,23 +433,42 @@ export async function cancelBet(b: Bet) {
 
 /* ---------------- Duelos ---------------- */
 
-export async function createDuel(o: { opponent: string; partner?: string | null; amount: number; statement: string; closesAt: number }) {
+/** Reparte `total` entre `n` personas: el primero pone el redondeo. */
+function split(total: number, n: number) {
+  const base = Math.floor(total / n);
+  return Array.from({ length: n }, (_, i) => base + (i === 0 ? total - base * n : 0));
+}
+
+const names = (uids: string[]) => {
+  const ns = uids.map(nameById);
+  return ns.length <= 1 ? ns.join('') : `${ns.slice(0, -1).join(', ')} y ${ns.at(-1)}`;
+};
+
+/** Duelo de cualquier combinación: tu equipo (tú + compañeros) contra rivales.
+ *  Cada lado pone `amount` en total, repartido a partes iguales dentro del lado. */
+export async function createDuel(o: { opponents: string[]; partners: string[]; amount: number; statement: string; closesAt: number }) {
   const s = S();
   const uid = me();
-  const opp = s.userMap[o.opponent];
-  if (!opp) fail('Elige rival');
-  if (opp.immuneUntil && opp.immuneUntil > Date.now()) fail(`${nameOf(opp)} tiene inmunidad: no se le puede retar esta semana`);
-  if (o.partner === o.opponent) fail('Tu compañero no puede ser el rival');
+  const opps = [...new Set(o.opponents)].filter((u) => u !== uid);
+  const partners = [...new Set(o.partners)].filter((u) => u !== uid && !opps.includes(u));
+  if (!opps.length) fail('Elige al menos un rival');
+  for (const u of opps) {
+    const opp = s.userMap[u];
+    if (!opp) fail('Rival no válido');
+    if (opp.immuneUntil && opp.immuneUntil > Date.now()) fail(`${nameOf(opp)} tiene inmunidad: no se le puede retar esta semana`);
+  }
   const amount = Math.floor(o.amount);
-  if (amount < 10) fail('El mínimo son 10 monedas');
+  const sideA = [uid, ...partners];
+  if (amount < 5 * Math.max(sideA.length, opps.length)) fail(`Con tanta gente, el mínimo son ${5 * Math.max(sideA.length, opps.length)} monedas por lado`);
   if (!o.statement.trim()) fail('Escribe el reto');
-  const myPart = o.partner ? Math.ceil(amount / 2) : amount;
-  const participants: Record<string, any> = { [uid]: { side: 'A', amount: myPart, accepted: true, paid: true } };
-  if (o.partner) participants[o.partner] = { side: 'A', amount: amount - myPart, accepted: false, paid: false };
-  participants[o.opponent] = { side: 'B', amount, accepted: false, paid: false };
-  const aName = o.partner ? `${nameById(uid)} y ${nameById(o.partner)}` : nameById(uid);
+  const aAmts = split(amount, sideA.length);
+  const bAmts = split(amount, opps.length);
+  const myPart = aAmts[0];
+  const participants: Record<string, any> = {};
+  sideA.forEach((u, i) => (participants[u] = { side: 'A', amount: aAmts[i], accepted: u === uid, paid: u === uid }));
+  opps.forEach((u, i) => (participants[u] = { side: 'B', amount: bAmts[i], accepted: false, paid: false }));
   const id = newId();
-  const options: Option[] = buildOptions([{ id: 'A', label: `Gana ${aName}` }, { id: 'B', label: `Gana ${nameOf(opp)}` }], [0.5, 0.5], ECO.spectatorMargin);
+  const options: Option[] = buildOptions([{ id: 'A', label: `Gana ${names(sideA)}` }, { id: 'B', label: `Gana ${names(opps)}` }], [0.5, 0.5], ECO.spectatorMargin);
   await backend.tx(async (t) => {
     const w = await t.get('wallets', wid(s.season, uid));
     const bal = w?.balance ?? ECO.startBalance;
@@ -425,7 +482,7 @@ export async function createDuel(o: { opponent: string; partner?: string | null;
     };
     t.set('bets', id, bet);
   });
-  await notify([o.opponent, ...(o.partner ? [o.partner] : [])], 'retos', `${nameById(uid)} te reta`, `${o.statement} · ${amount} monedas`, `#/apuesta/${id}`);
+  await notify([...opps, ...partners], 'retos', `${nameById(uid)} te reta`, `${o.statement} · ${sideA.length} contra ${opps.length} · ${amount} monedas por lado`, `#/apuesta/${id}`);
   return id;
 }
 
@@ -503,11 +560,15 @@ export async function duelAcceptCounter(b: Bet) {
 /* ---------------- Quedadas ---------------- */
 
 export const QUEDADA_RADIUS = 300;
+export const SLOT_OPTIONS = 5;
+export const SLOT_VOTE_MINUTES = 3;
+
+const activeQ = (q: Quedada) => !q.endedAt && Date.now() - q.startedAt < 12 * HOUR;
 
 export async function joinOrStartQuedada(pos: { lat: number; lng: number }) {
   const s = S();
   const uid = me();
-  const near = s.quedadas.find((q) => Date.now() - q.startedAt < 12 * HOUR && distanceM(q, pos) <= QUEDADA_RADIUS);
+  const near = s.quedadas.find((q) => activeQ(q) && distanceM(q, pos) <= QUEDADA_RADIUS);
   if (near) {
     if (!near.members.includes(uid)) {
       await backend.update('quedadas', near.id, { members: push(uid) });
@@ -516,43 +577,326 @@ export async function joinOrStartQuedada(pos: { lat: number; lng: number }) {
     return near.id;
   }
   const id = newId();
-  const q: Omit<Quedada, 'id'> = { day: dayId(), lat: pos.lat, lng: pos.lng, startedBy: uid, startedAt: Date.now(), members: [uid], launched: 0, extra: 0 };
+  const q: Omit<Quedada, 'id'> = { day: dayId(), lat: pos.lat, lng: pos.lng, startedBy: uid, startedAt: Date.now(), members: [uid], launched: 0, extra: 0, endedAt: null, slots: {} };
   await backend.set('quedadas', id, q);
-  const t = madrid();
-  if (t.wd === 5 || t.wd === 6 || ((t.wd === 6 || t.wd === 0) && t.h < 8)) {
-    // Viernes y sábados la app lanza sola la primera
-    const tpl = pick(QUEDADA_TEMPLATES.filter((x) => x.opts === 'yesno'));
-    try { await launchTemplate({ id, ...q }, tpl); } catch (e) { console.warn(e); }
-  }
   await feedAdd(`${nameById(uid)} ha empezado una quedada`, 'quedada');
   await notify('all', 'quedada', 'Quedada en marcha', `${nameById(uid)} ha abierto la quedada. Únete desde la app si estás ahí.`, '#/quedada');
   return id;
 }
 
-export function quedadaLeft(q: Quedada) {
-  return ECO.quedadaPerNight + (q.extra || 0) - q.launched;
+export async function endQuedada(q: Quedada) {
+  if (!q.members.includes(me())) fail('Tienes que estar en la quedada');
+  await backend.update('quedadas', q.id, { endedAt: Date.now() });
+  await feedAdd(`${nameById(me())} ha terminado la quedada`, 'quedada');
 }
 
-export async function launchTemplate(q: Quedada, tpl: Template) {
+/** Cuántas apuestas se pueden votar esta noche (3 + las extra de la tienda). */
+export function quedadaSlotsTotal(q: Quedada) {
+  return ECO.quedadaPerNight + (q.extra || 0);
+}
+export function quedadaLeft(q: Quedada) {
+  return quedadaSlotsTotal(q) - Object.keys(q.slots ?? {}).length;
+}
+
+/** Abre la votación de la apuesta n: 5 preguntas al azar entre las plantillas. */
+export async function openSlot(q: Quedada, n: number) {
   const uid = me();
-  const counts = !tpl.votacion;
   if (!q.members.includes(uid)) fail('Tienes que estar en la quedada');
-  if (counts && quedadaLeft(q) <= 0) fail(`Ya se han lanzado las ${ECO.quedadaPerNight} de esta noche`);
+  if (n < 1 || n > quedadaSlotsTotal(q)) fail('Ya se han usado las apuestas de esta noche');
+  const used = new Set(Object.values(q.slots ?? {}).flatMap((x) => x.options));
+  const pool = QUEDADA_TEMPLATES.filter((t) => !t.votacion && !used.has(t.id) && (q.members.length >= 2 || t.opts !== 'people'));
+  const options = shuffle(pool, seeded(`${q.id}-${n}-${Date.now()}`)).slice(0, SLOT_OPTIONS).map((t) => t.id);
+  await backend.tx(async (t) => {
+    const cur = (await t.get('quedadas', q.id)) as Quedada | null;
+    if (!cur) fail('No encuentro la quedada');
+    if (cur!.slots?.[String(n)]) fail('Esa votación ya está abierta');
+    t.update('quedadas', q.id, { [`slots.${n}`]: { options, votes: {}, openedAt: Date.now(), by: uid, betId: null } });
+  });
+  await notify(q.members, 'quedada', `Apuesta ${n} de la noche`, 'Vota cuál de las 5 preguntas se juega', '#/quedada');
+}
+
+export function slotCanClose(q: Quedada, n: number, now = Date.now()) {
+  const sl = q.slots?.[String(n)];
+  if (!sl || sl.betId) return false;
+  return Object.keys(sl.votes).length >= q.members.length || now - sl.openedAt >= SLOT_VOTE_MINUTES * 60000;
+}
+
+export async function voteSlot(q: Quedada, n: number, tplId: string) {
+  const uid = me();
+  if (!q.members.includes(uid)) fail('Solo votan los que están en la quedada');
+  const sl = q.slots?.[String(n)];
+  if (!sl || sl.betId) fail('Esta votación ya está cerrada');
+  await backend.update('quedadas', q.id, { [`slots.${n}.votes.${uid}`]: tplId });
+  const votes = { ...sl!.votes, [uid]: tplId };
+  if (Object.keys(votes).length >= q.members.length) await closeSlot({ ...q, slots: { ...q.slots, [String(n)]: { ...sl!, votes } } }, n);
+}
+
+/** Cierra la votación: gana la pregunta más votada y se lanza la apuesta. */
+export async function closeSlot(q: Quedada, n: number) {
+  const sl = q.slots?.[String(n)];
+  if (!sl) fail('No hay votación');
+  if (!slotCanClose(q, n)) fail(`Se cierra cuando voten todos o a los ${SLOT_VOTE_MINUTES} minutos`);
+  const counts: Record<string, number> = {};
+  Object.values(sl!.votes).forEach((v) => (counts[v] = (counts[v] || 0) + 1));
+  const max = Math.max(0, ...Object.values(counts));
+  const top = max ? Object.keys(counts).filter((k) => counts[k] === max) : sl!.options;
+  const winId = top.length === 1 ? top[0] : pick(top, seeded(`${q.id}-${n}`));
+  const tpl = QUEDADA_TEMPLATES.find((t) => t.id === winId)!;
+  const betId = `${q.id}_s${n}`; // id fijo: aunque dos móviles cierren a la vez, sale una sola apuesta
+  const key = `${q.id}-${n}`;
+  if (closingSlots.has(key)) return null;
+  closingSlots.add(key);
+  try {
+  const ok = await backend.tx(async (t) => {
+    const cur = (await t.get('quedadas', q.id)) as Quedada | null;
+    if (!cur || cur.slots?.[String(n)]?.betId) return false;
+    t.update('quedadas', q.id, { [`slots.${n}.betId`]: betId, launched: inc(1) });
+    return true;
+  });
+  if (!ok) return null;
+  await launchTemplate(q, tpl, betId);
+  return betId;
+  } finally { closingSlots.delete(key); }
+}
+const closingSlots = new Set<string>();
+
+export async function launchTemplate(q: Quedada, tpl: Template, betId?: string) {
+  const uid = me();
+  if (!q.members.includes(uid)) fail('Tienes que estar en la quedada');
   if (q.members.length < 2 && tpl.opts === 'people') fail('Hace falta que se unan más a la quedada');
   const items = optionItems(tpl.opts, q.members, tpl.opts === 'people' && !tpl.votacion);
   let title = tpl.title;
-  if (tpl.id === 'cancion') title = `¿Sonará esta noche en un bar «${pick(CANCIONES)}»?`;
-  const id = await createBet({
-    title, items, kind: tpl.votacion ? 'votacion' : 'quedada', closesAt: Date.now() + ECO.liveMinutes * 60000,
+  if (tpl.id === 'cancion') title = `¿Sonará esta noche en un bar «${pick(CANCIONES, seeded(betId ?? q.id))}»?`;
+  return createBet({
+    id: betId, title, items, kind: tpl.votacion ? 'votacion' : 'quedada', closesAt: Date.now() + ECO.liveMinutes * 60000,
     templateId: tpl.id, quedadaId: q.id, maxStake: ECO.quedadaMax, freePrize: ECO.freePrize,
   });
-  if (counts) await backend.update('quedadas', q.id, { launched: inc(1) });
+}
+
+/* ---------------- Juegos en directo (quedada) ---------------- */
+
+export const LIVE_PRIZE = 10; // monedas por jugador que pone la casa
+
+export async function createLive(q: Quedada, type: LiveGame['type'], opts: { q?: string; unit?: string; hint?: boolean } = {}) {
+  const uid = me();
+  if (!q.members.includes(uid)) fail('Tienes que estar en la quedada');
+  if (q.members.length < (type === 'impostor' || type === 'mision' ? 3 : 2)) fail(type === 'impostor' || type === 'mision' ? 'Hacen falta al menos 3 en la quedada' : 'Hacen falta al menos 2 en la quedada');
+  const id = newId();
+  const base = { day: dayId(), quedadaId: q.id, type, by: uid, createdAt: Date.now(), players: [...q.members], status: 'playing' as const };
+  let g: Omit<LiveGame, 'id'>;
+  if (type === 'precio') {
+    if (!opts.q?.trim()) fail('Elige o escribe la pregunta');
+    g = { ...base, q: opts.q!.trim(), unit: opts.unit ?? '', guesses: {}, real: null, winners: [] };
+  } else if (type === 'reflejos') {
+    g = { ...base, delayMs: 2500 + Math.floor(Math.random() * 4500), goAt: null, times: {} };
+  } else if (type === 'mision') {
+    const open = S().live.find((x) => x.type === 'mision' && x.quedadaId === q.id && x.status !== 'done');
+    if (open) return open.id;
+    g = { ...base, missions: {}, accusations: [], checks: {} };
+  } else {
+    const used = new Set(S().live.filter((x) => x.type === 'impostor').map((x) => x.word));
+    const pool = impostorWords().filter((w) => !used.has(w.word));
+    const w = pick(pool.length ? pool : impostorWords());
+    g = { ...base, word: w.word, cat: w.cat, hint: !!opts.hint, impostor: pick(q.members), starter: pick(q.members), votes: {}, caught: null };
+  }
+  await backend.set('live', id, g);
+  const names: Record<string, string> = { precio: 'El Precio Justo', reflejos: 'Reflejos', impostor: 'Impostor', mision: 'Misión secreta' };
+  await notify(q.members, 'quedada', `🎲 ${names[type]}`, `${nameById(uid)} ha lanzado un juego. ¡Entra ya!`, `#/directo/${id}`);
   return id;
 }
 
-export function suggestedTemplates(q: Quedada) {
-  const rnd = seeded(q.id + q.launched);
-  return shuffle(QUEDADA_TEMPLATES.filter((t) => !t.votacion && (q.members.length >= 2 || t.opts !== 'people')), rnd).slice(0, 3);
+async function payLive(g: LiveGame, coins: Record<string, number>, patch: Record<string, any>) {
+  const s = S();
+  return backend.tx(async (t) => {
+    const cur = (await t.get('live', g.id)) as LiveGame | null;
+    if (!cur || cur.status === 'done') return false;
+    const ws = await readWallets(t, s.season, Object.keys(coins));
+    const today = dayId();
+    const paid: Record<string, number> = {};
+    for (const [u, c] of Object.entries(coins)) {
+      const w = ws[u];
+      const earned = w?.liveDay === today ? w.liveEarned || 0 : 0;
+      const give = c < 0 ? c : Math.max(0, Math.min(c, ECO.liveDailyCap - earned));
+      paid[u] = give;
+      credit(t, s.season, ws, u, give);
+      if (ws[u]) t.update('wallets', wid(s.season, u), { liveDay: today, liveEarned: earned + Math.max(0, give) });
+    }
+    t.update('live', g.id, { ...patch, status: 'done', coins: paid });
+    return true;
+  });
+}
+
+/* El Precio Justo */
+export async function precioGuess(g: LiveGame, n: number) {
+  if (g.status !== 'playing') fail('Ya está cerrado');
+  if (!g.players.includes(me())) fail('No estabas cuando empezó');
+  if (!isFinite(n)) fail('Pon un número');
+  await backend.update('live', g.id, { [`guesses.${me()}`]: n });
+}
+export async function precioResolve(g: LiveGame, real: number) {
+  if (!isFinite(real)) fail('Pon el número de verdad');
+  const gs = Object.entries(g.guesses ?? {});
+  if (gs.length < 2) fail('Tienen que responder al menos 2');
+  const best = Math.min(...gs.map(([, v]) => Math.abs(v - real)));
+  const winners = gs.filter(([, v]) => Math.abs(v - real) === best).map(([u]) => u);
+  const prize = Math.round((LIVE_PRIZE * gs.length) / winners.length);
+  const coins: Record<string, number> = {};
+  winners.forEach((u) => (coins[u] = prize));
+  if (await payLive(g, coins, { real, winners })) await feedAdd(`💰 El Precio Justo: «${g.q}» era ${real}${g.unit ? ' ' + g.unit : ''}. Gana ${winners.map(nameById).join(' y ')}`, 'directo');
+}
+
+/* Reflejos */
+export async function reflexGo(g: LiveGame) {
+  if (g.goAt) return;
+  await backend.update('live', g.id, { goAt: Date.now() });
+}
+export async function reflexResult(g: LiveGame, ms: number) {
+  if (g.status !== 'playing') return;
+  if (g.times?.[me()] != null) return;
+  await backend.update('live', g.id, { [`times.${me()}`]: ms });
+  const times = { ...(g.times ?? {}), [me()]: ms };
+  if (g.players.every((u) => times[u] != null)) await reflexFinish({ ...g, times });
+}
+export function reflexRanking(g: LiveGame) {
+  const t = g.times ?? {};
+  return [...g.players].sort((a, b) => {
+    const x = t[a] == null ? 1e9 : t[a] < 0 ? 1e8 : t[a];
+    const y = t[b] == null ? 1e9 : t[b] < 0 ? 1e8 : t[b];
+    return x - y;
+  });
+}
+export async function reflexFinish(g: LiveGame) {
+  const r = reflexRanking(g);
+  const win = r[0];
+  const lose = r[r.length - 1];
+  if ((g.times ?? {})[win] == null || (g.times ?? {})[win] < 0) fail('Nadie ha tocado a tiempo');
+  if (await payLive(g, { [win]: LIVE_PRIZE * g.players.length }, {})) await feedAdd(`⚡ Reflejos: el más rápido ${nameById(win)} (${g.times![win]} ms). El más lento: ${nameById(lose)}`, 'directo');
+}
+
+/* Impostor */
+export async function impostorToVote(g: LiveGame) {
+  if (g.status !== 'playing') return;
+  await backend.update('live', g.id, { status: 'voting' });
+}
+export async function impostorVote(g: LiveGame, target: string) {
+  const uid = me();
+  if (!g.players.includes(uid)) fail('No juegas en esta');
+  if (target === uid) fail('No te puedes votar a ti');
+  if (g.status !== 'voting') fail('Todavía no se vota');
+  await backend.update('live', g.id, { [`votes.${uid}`]: target });
+  const votes = { ...(g.votes ?? {}), [uid]: target };
+  if (g.players.every((u) => votes[u])) await impostorResolve({ ...g, votes });
+}
+export async function impostorResolve(g: LiveGame) {
+  const votes = Object.values(g.votes ?? {});
+  if (!votes.length) fail('Nadie ha votado');
+  const counts: Record<string, number> = {};
+  votes.forEach((v) => (counts[v] = (counts[v] || 0) + 1));
+  const max = Math.max(...Object.values(counts));
+  const top = Object.keys(counts).filter((k) => counts[k] === max);
+  const caught = top.length === 1 && top[0] === g.impostor;
+  const coins: Record<string, number> = {};
+  if (caught) g.players.filter((u) => u !== g.impostor).forEach((u) => (coins[u] = LIVE_PRIZE * 2));
+  else coins[g.impostor!] = (g.hint ? LIVE_PRIZE * 2 : LIVE_PRIZE * 3) * (g.players.length - 1); // sin pista es más difícil: paga más
+  if (await payLive(g, coins, { caught })) await feedAdd(`🕵️ Impostor (${g.word}): ${caught ? `pillado ${nameById(g.impostor)}` : `${nameById(g.impostor)} se ha librado`}`, 'directo');
+}
+
+/* Misión secreta */
+export const MISION_MAX = 3;
+export const ACCUSE_OK = 20;
+export const ACCUSE_BAD = -10;
+
+export async function misionDraw(g: LiveGame, lvl: 1 | 2 | 3) {
+  const uid = me();
+  const q = S().quedadas.find((x) => x.id === g.quedadaId);
+  if (!q?.members.includes(uid)) fail('Tienes que estar en la quedada');
+  await backend.tx(async (t) => {
+    const cur = (await t.get('live', g.id)) as LiveGame | null;
+    if (!cur || cur.status !== 'playing') fail('El juego ya ha terminado');
+    const mine = cur!.missions?.[uid] ?? [];
+    if (mine.some((x) => x.state === 'active')) fail('Primero cumple la que tienes');
+    if (mine.length >= MISION_MAX) fail(`Ya has tenido ${MISION_MAX} misiones esta noche`);
+    const used = new Set(Object.values(cur!.missions ?? {}).flat().map((x) => x.m));
+    const pool = MISIONES.map((x, i) => ({ ...x, i })).filter((x) => x.lvl === lvl && !used.has(x.i));
+    if (!pool.length) fail('No quedan misiones de ese nivel');
+    const m = pick(pool);
+    const patch: any = { [`missions.${uid}`]: [...mine, { m: m.i, lvl, state: 'active', at: Date.now(), doneAt: null, burnedBy: null }] };
+    if (!cur!.players.includes(uid)) patch.players = [...cur!.players, uid];
+    t.update('live', g.id, patch);
+  });
+}
+
+export async function misionDone(g: LiveGame) {
+  const uid = me();
+  await backend.tx(async (t) => {
+    const cur = (await t.get('live', g.id)) as LiveGame | null;
+    if (!cur || cur.status !== 'playing') fail('El juego ya ha terminado');
+    const mine = [...(cur!.missions?.[uid] ?? [])];
+    const i = mine.findIndex((x) => x.state === 'active');
+    if (i < 0) fail('No tienes ninguna misión activa');
+    mine[i] = { ...mine[i], state: 'done', doneAt: Date.now() };
+    t.update('live', g.id, { [`missions.${uid}`]: mine });
+  });
+}
+
+/** Las 4 opciones que ve quien acusa: la misión de verdad y 3 del mismo nivel (siempre las mismas para esa misión). */
+export function accuseOptions(slot: MisionSlot) {
+  const rnd = seeded(`acusar-${slot.m}-${slot.at}`);
+  const others = shuffle(MISIONES.map((x, i) => ({ ...x, i })).filter((x) => x.lvl === slot.lvl && x.i !== slot.m), rnd).slice(0, 3).map((x) => x.i);
+  return shuffle([slot.m, ...others], rnd);
+}
+
+export async function misionAccuse(g: LiveGame, target: string, guess: number) {
+  const uid = me();
+  if (target === uid) fail('No te puedes acusar a ti');
+  let ok = false;
+  await backend.tx(async (t) => {
+    const cur = (await t.get('live', g.id)) as LiveGame | null;
+    if (!cur || cur.status !== 'playing') fail('El juego ya ha terminado');
+    const list = [...(cur!.missions?.[target] ?? [])];
+    const n = list.findIndex((x) => x.state === 'active');
+    if (n < 0) fail(`${nameById(target)} no tiene ninguna misión activa ahora`);
+    if ((cur!.accusations ?? []).some((a) => a.by === uid && a.target === target && a.n === n)) fail('Ya le has acusado por esta misión');
+    ok = list[n].m === guess;
+    if (ok) list[n] = { ...list[n], state: 'burned', burnedBy: uid };
+    const patch: any = { accusations: [...(cur!.accusations ?? []), { by: uid, target, n, guess, ok, at: Date.now() }] };
+    if (ok) patch[`missions.${target}`] = list;
+    t.update('live', g.id, patch);
+  });
+  await notify([target], 'quedada', '🎯 Misión secreta', ok ? `${nameById(uid)} te ha pillado la misión` : `${nameById(uid)} ha intentado pillarte y ha fallado`, `#/directo/${g.id}`);
+  return ok;
+}
+
+export async function misionReveal(g: LiveGame) {
+  if (g.status !== 'playing') return;
+  await backend.update('live', g.id, { status: 'review' });
+  await notify(g.players, 'quedada', '🎯 Misión secreta', 'Se revelan las misiones: vota si valen las cumplidas', `#/directo/${g.id}`);
+}
+
+export async function misionCheck(g: LiveGame, key: string, okVote: boolean) {
+  if (g.status !== 'review') fail('Ahora no se vota');
+  if (key.startsWith(me() + '_')) fail('La tuya no la votas tú');
+  await backend.update('live', g.id, { [`checks.${key}.${me()}`]: okVote });
+}
+
+/** Una misión cumplida vale si no la rechaza la mayoría de los que la han votado. */
+export function misionValid(g: LiveGame, key: string) {
+  const v = Object.values(g.checks?.[key] ?? {});
+  return v.filter((x) => !x).length <= v.length / 2;
+}
+
+export async function misionPay(g: LiveGame) {
+  if (g.status !== 'review') fail('Primero hay que revelar');
+  const coins: Record<string, number> = {};
+  const add = (u: string, c: number) => (coins[u] = (coins[u] || 0) + c);
+  for (const [u, list] of Object.entries(g.missions ?? {})) {
+    list.forEach((x, n) => { if (x.state === 'done' && misionValid(g, `${u}_${n}`)) add(u, MISION_COINS[x.lvl]); });
+  }
+  for (const a of g.accusations ?? []) add(a.by, a.ok ? ACCUSE_OK : ACCUSE_BAD);
+  if (await payLive(g, coins, {})) {
+    const best = Object.entries(coins).sort((a, b) => b[1] - a[1])[0];
+    await feedAdd(`🎯 Misión secreta terminada${best ? `: gana ${nameById(best[0])} (+${best[1]})` : ''}`, 'directo');
+  }
 }
 
 /* ---------------- Porra ---------------- */
@@ -781,6 +1125,31 @@ export async function settleGeoAuthor(r: GeoRound) {
     t.update('geo', r.id, { paid: true, authorCoins: coins });
     credit(t, s.season, ws, r.author, coins);
   });
+}
+
+/* ¿Dónde es? (foto al azar del mundo, la misma para todos cada día) */
+export async function ensureWorldRound() {
+  const s = S();
+  const day = s.today;
+  if (s.worldRounds.some((r) => r.day === day)) return;
+  const ph = demoMode
+    ? { photo: (await import('./demoPhoto')).DEMO_PHOTO, lat: 43.2627, lng: -2.9253, credit: 'Modo prueba', license: '—', page: '', title: 'Bilbao' }
+    : await findWorldPhoto(day);
+  await backend.tx(async (t) => {
+    if (await t.get('world', day)) return;
+    t.set('world', day, { day, ...ph, createdAt: Date.now() });
+  });
+}
+
+export async function guessWorld(r: WorldRound, g: { lat: number; lng: number }) {
+  const uid = me();
+  const id = `${r.day}w_${uid}`;
+  if (await backend.get('geoGuesses', id)) fail('Ya has jugado la de hoy');
+  const dist = distanceM(r, g);
+  const score = geoPlaceScore(dist);
+  await backend.set('geoGuesses', id, { round: `${r.day}w`, uid, lat: g.lat, lng: g.lng, date: '', dist, days: 0, score, at: Date.now() });
+  const coins = await earnGame('mundo', r.day, score, (score / 5000) * 50, { dist });
+  return { dist, score, coins };
 }
 
 /* Sorpresa: hora al azar del día (la misma para todos). */
