@@ -84,15 +84,37 @@ async function send(uids, cat, title, body, url = '') {
 }
 
 const out = await db.collection('outbox').get();
+// GitHub a veces se retrasa horas. Para no soltar 30 avisos de golpe:
+//  - lo que ya no sirve (quedada, apuestas nuevas, sorpresa) se tira si tiene más de 1 hora;
+//  - todo se tira si tiene más de 6 horas (salvo resultados y duelos, hasta 1 día);
+//  - si a alguien le tocan 3 o más a la vez, le llega uno solo con el resumen.
+const SHORT = new Set(['quedada', 'apuestas', 'sorpresa', 'geo', 'tienda', 'porra']);
+const LONG = new Set(['resultados', 'retos']);
+const perUser = {};
 for (const d of out.docs) {
   const m = d.data();
+  const age = now - (m.at || 0);
+  const cat = m.cat || 'apuestas';
+  const max = SHORT.has(cat) ? HOUR : LONG.has(cat) ? DAY : 6 * HOUR;
+  if (age < max) {
+    for (const u of m.to || []) {
+      const user = users[u];
+      if (!user || (user.notif && user.notif[cat] === false)) continue;
+      (perUser[u] = perUser[u] || []).push({ ...m, cat });
+    }
+  } else console.log(`Aviso caducado «${m.title}» (${Math.round(age / MIN)} min)`);
+  await d.ref.delete();
+}
+for (const [u, list] of Object.entries(perUser)) {
+  list.sort((a, b) => (a.at || 0) - (b.at || 0));
   try {
-    if (now - (m.at || 0) < 2 * DAY) {
-      const n = await send(m.to || [], m.cat || 'apuestas', m.title || 'LMDP', m.body || '', m.url || '');
-      console.log(`Aviso «${m.title}» → ${n}`);
+    if (list.length <= 2) {
+      for (const m of list) console.log(`Aviso «${m.title}» → ${await send([u], m.cat, m.title || 'LMDP', m.body || '', m.url || '')}`);
+    } else {
+      const last = list.slice(-3).reverse().map((m) => m.title).join(' · ');
+      console.log(`Resumen de ${list.length} → ${await send([u], 'resumen', `LMDP: ${list.length} novedades`, last, '')}`);
     }
   } catch (e) { console.error('Aviso fallido', e.message); }
-  await d.ref.delete();
 }
 
 await db.collection('meta').doc('avisos').set({ runAt: now }, { merge: true });
