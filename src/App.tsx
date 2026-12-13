@@ -17,6 +17,7 @@ import { Acciones } from './pages/Acciones';
 import { Ajustes, ProfileForm } from './pages/Ajustes';
 import { LivePage } from './pages/Directo';
 import { Admin } from './pages/Admin';
+import { Votar } from './pages/Votar';
 import { FEATURES } from './lib/economy';
 
 function Login() {
@@ -94,6 +95,7 @@ function Router() {
     case 'perfil': return <Perfil uid={b} />;
     case 'ajustes': return <Ajustes />;
     case 'admin': return <Admin />;
+    case 'votar': return <Votar />;
     default: return <Home />;
   }
 }

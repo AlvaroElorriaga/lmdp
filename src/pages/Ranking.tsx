@@ -21,6 +21,7 @@ export function RankingPage() {
           <button className="card tap center" onClick={() => go('#/muro')}><div style={{ fontSize: 26 }}>🐔</div><div className="bold small">Muro</div></button>
           <button className="card tap center" onClick={() => go(`#/perfil/${s.uid}`)}><div style={{ fontSize: 26 }}>👤</div><div className="bold small">Mi perfil</div></button>
         </div>
+        <button className="card tap row" onClick={() => go('#/votar')}><span style={{ fontSize: 22 }}>🗳️</span><span className="grow bold" style={{ textAlign: 'left' }}>Votación de la tienda</span><span className="dim">{new Set(s.votes.map((v) => v.uid)).size}/{s.users.length} ›</span></button>
         <Seg value={tab} onChange={setTab} options={[['season', seasonName(s.season).split(' ')[0].replace(/^./, (c) => c.toUpperCase())], ['history', 'Campeones']]} />
         {tab === 'season' ? (
           <>

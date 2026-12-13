@@ -65,6 +65,12 @@ export function Home() {
     <>
       <Top title="LMDP" />
       <div className="page">
+        {!s.votes.some((v) => v.uid === s.uid) && (
+          <button className="card tap hl" style={{ textAlign: 'left' }} onClick={() => go('#/votar')}>
+            <div className="bold">🗳️ Vota la tienda</div>
+            <div className="dim">Qué premios metemos y a qué precio. Han votado {new Set(s.votes.map((v) => v.uid)).size} de {s.users.length}.</div>
+          </button>
+        )}
         {pin && (
           <div className="card pin">
             <div className="dim">📌 <Name uid={pin.by} /> ha fijado</div>
