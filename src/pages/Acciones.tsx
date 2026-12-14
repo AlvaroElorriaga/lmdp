@@ -36,13 +36,13 @@ export function Acciones() {
     const hist = (st?.history ?? []).map((h) => h.price);
     const prev = hist.length > 1 ? hist[hist.length - 2] : hist[0] ?? ECO.stockStart;
     const price = priceOf(s, u.id);
-    const held = s.holdings.find((h) => h.uid === s.uid && h.target === u.id);
+    const held = s.holdings.find((h) => h.uid === s.uid && h.target === u.id && h.season === s.season);
     const proj = stockChange(weekActivity(s, u.id, weekStart, s.now + 1));
     return { u, price, change: prev ? (price - prev) / prev : 0, hist, held, proj };
   }).sort((a, b) => b.price - a.price);
   const r = rows.find((x) => x.u.id === sel);
   const myVal = portfolioOf(s, s.uid!);
-  const myCost = s.holdings.filter((h) => h.uid === s.uid).reduce((a, h) => a + h.cost, 0);
+  const myCost = s.holdings.filter((h) => h.uid === s.uid && h.season === s.season).reduce((a, h) => a + h.cost, 0);
   return (
     <>
       <Top title="Acciones" backBtn />

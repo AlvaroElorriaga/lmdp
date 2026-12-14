@@ -45,7 +45,10 @@ export function priceOf(s: State, uid: string) {
   return s.stocks.find((x) => x.id === uid)?.price ?? ECO.stockStart;
 }
 export function portfolioOf(s: State, uid: string) {
-  return s.holdings.filter((h) => h.uid === uid && h.qty > 0).reduce((a, h) => a + h.qty * priceOf(s, h.target), 0);
+  return portfolioIn(s, uid, s.season);
+}
+export function portfolioIn(s: State, uid: string, season: string) {
+  return s.holdings.filter((h) => h.uid === uid && h.qty > 0 && h.season === season).reduce((a, h) => a + h.qty * priceOf(s, h.target), 0);
 }
 export function ranking(s: State) {
   return s.users
@@ -1342,7 +1345,12 @@ export async function recordSeason() {
   const s = S();
   const prev = prevSeasonId(s.season);
   if (s.seasons.some((x) => x.id === prev) || !s.prevWallets.length) return;
-  const rank = [...s.prevWallets].sort((a, b) => b.balance - a.balance).map((w) => ({ uid: w.uid, balance: w.balance }));
+  // Igual que el ranking del mes: saldo + acciones (a su precio al cerrar) + lo que quedó en juego.
+  const rank = [...s.prevWallets].map((w) => {
+    const stocks = portfolioIn(s, w.uid, prev);
+    const inPlay = s.stakes.filter((x) => x.uid === w.uid && !x.settled && !x.cashedOut && x.season === prev).reduce((a, x) => a + x.amount, 0);
+    return { uid: w.uid, balance: w.balance + stocks + inPlay, cash: w.balance, stocks, inPlay };
+  }).sort((a, b) => b.balance - a.balance);
   const created = await backend.tx(async (t) => {
     if (await t.get('seasons', prev)) return false;
     t.set('seasons', prev, { champion: rank[0].uid, ranking: rank, at: Date.now() });

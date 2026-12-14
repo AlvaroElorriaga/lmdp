@@ -122,7 +122,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const predAnswers = useCol<PredAnswer>('predAnswers', on, { where: [['week', '>=', twoWeeksAgo]] });
   const votes = useCol<ShopVote>('votes', on, { where: [['vote', '==', VOTE_ID]] });
   const stocks = useCol<Stock>('stocks', on);
-  const holdings = useCol<Holding>('holdings', on, { where: [['season', '==', season]] });
+  const holdings = useCol<Holding>('holdings', on, { where: [['season', '>=', prevSeason]] });
   const trades = useCol<StockTrade>('trades', on, { where: [['season', '>=', prevSeason]] });
   const seasons = useCol<Doc>('seasons', on);
   const metaDocs = useCol<Doc>('meta', on);
