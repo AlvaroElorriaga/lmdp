@@ -7,7 +7,7 @@ import { seeded, shuffle, pick } from '../lib/rand';
 import { QUEDADA_TEMPLATES, CANCIONES, type OptSpec, type Template } from '../content/plantillas';
 import { SHOP, NAME_COLORS, type ShopItem } from '../content/tienda';
 import { PRED_BANK } from '../content/predicciones';
-import type { Bet, Match, Option, Purchase, Quedada, Stake, User, Wallet, GeoRound, PredWeek, Stock, WorldRound, LiveGame, MisionSlot } from '../types';
+import type { Bet, Match, Option, Purchase, Quedada, Stake, User, Wallet, GeoRound, PredWeek, Stock, WorldRound, LiveGame, MisionSlot, Holding } from '../types';
 import { impostorWords, MISIONES, MISION_COINS } from '../content/directo';
 import { demoMode } from '../firebase';
 import { findWorldPhoto } from '../lib/world';
@@ -1371,6 +1371,40 @@ export async function adminAdjust(uid: string, amount: number, mode: 'give' | 't
   });
   if (announce && delta) await feedAdd(`👑 El admin ${delta > 0 ? `da ${delta}` : `quita ${-delta}`} monedas a ${nameById(uid)}${reason.trim() ? `: ${reason.trim()}` : ''}`, 'admin');
   return delta;
+}
+
+/** Quitar acciones a alguien. refund: 'value' = se le paga lo que valen hoy, 'cost' = lo que pagó, 'none' = se pierden. */
+export async function adminRemoveHolding(hid: string, refund: 'value' | 'cost' | 'none') {
+  needAdmin();
+  const s = S();
+  let back = 0, who = '';
+  await backend.tx(async (t) => {
+    const h = (await t.get('holdings', hid)) as Holding | null;
+    if (!h || !h.qty) fail('Ya no tiene esas acciones');
+    who = h!.uid;
+    back = refund === 'value' ? h!.qty * priceOf(s, h!.target) : refund === 'cost' ? Math.round(h!.cost || 0) : 0;
+    const ws = await readWallets(t, s.season, [h!.uid]);
+    t.update('holdings', hid, { qty: 0, cost: 0 });
+    credit(t, s.season, ws, h!.uid, back);
+  });
+  return back ? `Quitadas. Le devuelves ${back} a ${nameById(who)}` : 'Quitadas sin devolver nada';
+}
+
+/** Quitar una apuesta concreta de alguien (aunque siga abierta). refund = devolverle lo apostado o no. */
+export async function adminRemoveStake(stakeId: string, refund: boolean) {
+  needAdmin();
+  const s = S();
+  let back = 0, who = '';
+  await backend.tx(async (t) => {
+    const st = (await t.get('stakes', stakeId)) as Stake | null;
+    if (!st || st.settled || st.cashedOut) fail('Esa apuesta ya no está en juego');
+    who = st!.uid;
+    back = refund ? st!.amount : 0;
+    const ws = await readWallets(t, s.season, [st!.uid]);
+    t.update('stakes', stakeId, { settled: true, payout: back, refunded: refund, removedByAdmin: true, settledAt: Date.now() });
+    credit(t, s.season, ws, st!.uid, back);
+  });
+  return back ? `Quitada. Le devuelves ${back} a ${nameById(who)}` : 'Quitada sin devolver nada';
 }
 
 export async function adminSaveConfig(cfg: { eco: Record<string, number>; features: Record<string, boolean> }) {
