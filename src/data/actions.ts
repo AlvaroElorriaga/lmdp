@@ -1,5 +1,6 @@
 import { backend, inc, newId, push, type Tx } from './backend';
 import { live, type State } from './store';
+import { weeklyBoards, winnersOf, shiftWeek, joinNames } from '../lib/weekly';
 import { ECO, buildOptions, maxStakeFor, payoutFor, probsFromHistory, oddsFor } from '../lib/economy';
 import { DAY, HOUR, dayId, dayNumber, madrid, madridTime, seasonId, weekId, prevSeasonId, seasonName } from '../lib/time';
 import { distanceM } from '../lib/geo';
@@ -1514,6 +1515,23 @@ export async function adminClearTokens(uid: string) {
 
 /* ---------------- Trabajos pendientes al abrir ---------------- */
 
+/** Los lunes: anuncia en el muro los ganadores de la semana anterior (una sola vez). */
+async function announceWeekly() {
+  const s = S();
+  const prev = shiftWeek(s.week, -1);
+  if (s.meta[`semana_${prev}`]) return;
+  const boards = weeklyBoards(s, prev).filter((b) => b.rows.length);
+  if (!boards.length) return;
+  const created = await backend.tx(async (t) => {
+    if (await t.get('meta', `semana_${prev}`)) return false;
+    t.set('meta', `semana_${prev}`, { at: Date.now() });
+    return true;
+  });
+  if (!created) return;
+  const txt = boards.map((b) => `${b.em} ${b.name}: ${joinNames(winnersOf(b).map(nameById))}`).join(' · ');
+  await feedAdd(`🏆 Ganadores de la semana: ${txt}`, 'semana');
+}
+
 let running = false;
 export async function runLazyJobs() {
   const s = S();
@@ -1522,6 +1540,7 @@ export async function runLazyJobs() {
   try {
     const jobs: (() => Promise<any>)[] = [
       () => recordSeason(),
+      () => announceWeekly(),
       () => ensureStocks(),
       () => weeklyStocks(),
       () => ensurePredWeek(),

@@ -15,6 +15,7 @@ import { dayNumber, fmtDayId, fmtTime, HOUR, madrid } from '../lib/time';
 import { distanceM, fmtDist } from '../lib/geo';
 import { ECO, FEATURES } from '../lib/economy';
 import { demoMode } from '../firebase';
+import { WeeklyCard } from './Semana';
 
 export function Juegos() {
   const s = useApp();
@@ -47,6 +48,7 @@ export function Juegos() {
             </button>
           ))}
         </div>
+        <WeeklyCard />
         </>}
         <div className="sec"><h2>Más</h2></div>
         <div className="grid2">

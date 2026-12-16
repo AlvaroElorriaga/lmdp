@@ -18,6 +18,7 @@ import { Ajustes, ProfileForm } from './pages/Ajustes';
 import { LivePage } from './pages/Directo';
 import { Admin } from './pages/Admin';
 import { Votar } from './pages/Votar';
+import { Semana } from './pages/Semana';
 import { FEATURES } from './lib/economy';
 
 function Login() {
@@ -96,6 +97,7 @@ function Router() {
     case 'ajustes': return <Ajustes />;
     case 'admin': return <Admin />;
     case 'votar': return <Votar />;
+    case 'semana': return <Semana />;
     default: return <Home />;
   }
 }
