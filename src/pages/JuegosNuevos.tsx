@@ -3,7 +3,7 @@ import { useApp } from '../data/store';
 import { Top, useAct, Person, Sheet, toast, Avatar } from '../components/ui';
 import { earnGame, nameById, conocesAuthorFor, conocesDeadline, saveConoces, answerConoces, conocesRight } from '../data/actions';
 import { useProgress } from './Juegos';
-import { RARA_PER_DAY, RARA_SECONDS, raraThemesFor, checkRara, rarityName, type RaraWord } from '../content/rara';
+import { RARA_PER_DAY, RARA_SECONDS, RARA_THEMES, raraThemesFor, checkRara, rarityName, type RaraWord } from '../content/rara';
 import { MOM_ROUNDS, MOM_SECONDS, momRoundsFor, fmtMom } from '../content/masomenos';
 import { CONOCES_IDEAS, CONOCES_QUESTIONS, CONOCES_TYPES, type ConocesType } from '../content/meconoces';
 import { ECO } from '../lib/economy';
@@ -28,6 +28,26 @@ function Timer({ left, total }: { left: number; total: number }) {
 
 /* ---------------- Palabra rara ---------------- */
 
+/** Todas las palabras que valían en un tema, de la más rara a la más común. La tuya, resaltada. */
+function RaraList({ words, mine }: { words: RaraWord[]; mine?: string }) {
+  const groups: [number, string][] = [[10, '🦄 Muy raras · 10'], [6, 'Raras · 6'], [3, 'Normales · 3'], [1, 'Comunes · 1']];
+  return (
+    <div className="card col" style={{ gap: 10 }}>
+      <div className="bold">Palabras que valían ({words.length})</div>
+      {groups.map(([pts, label]) => {
+        const ws = words.filter((w) => w.pts === pts).sort((a, b) => a.main.localeCompare(b.main, 'es'));
+        if (!ws.length) return null;
+        return (
+          <div key={pts} className="col" style={{ gap: 4 }}>
+            <div className="dim small">{label} ({ws.length})</div>
+            <div className="chips">{ws.map((w) => <span key={w.main} className={`chip ${w.main === mine ? 'on' : ''}`}>{w.main}</span>)}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 type RaraRes = { word: string; pts: number };
 type RaraProg = { k: number; deadline: number; res: (RaraRes | null)[]; between: boolean };
 
@@ -40,6 +60,7 @@ export function PalabraRara() {
   const [prog, setProg] = useProgress<RaraProg>('rara', s.today);
   const [text, setText] = useState('');
   const [maybe, setMaybe] = useState<RaraWord | null>(null);
+  const [openList, setOpenList] = useState<string | null>(null);
   const paid = useRef(false);
   const p = prog ?? { k: -1, deadline: 0, res: [], between: false };
   const theme = themes[p.k];
@@ -93,6 +114,14 @@ export function PalabraRara() {
               <div key={tema} className="card col" style={{ gap: 4 }}>
                 <div className="bold">{tema}</div>
                 {today.map((g) => { const w = (g.detail?.words ?? []).find((x: any) => x.theme === tema); return <div key={g.id} className="row small"><span className="grow">{nameById(g.uid)}</span><span className={w?.word ? '' : 'dim'}>{w?.word || '—'}</span><b style={{ width: 34, textAlign: 'right' }}>{w?.pts || 0}</b></div>; })}
+                {(() => {
+                  const th = RARA_THEMES.find((t) => t.tema === tema);
+                  if (!th) return null;
+                  const mineW = (done?.detail?.words ?? []).find((x: any) => x.theme === tema)?.word;
+                  return openList === tema
+                    ? <><RaraList words={th.words} mine={mineW} /><button className="btn small ghost" onClick={() => setOpenList(null)}>Ocultar palabras</button></>
+                    : <button className="btn small ghost" onClick={() => setOpenList(tema)}>Ver las {th.words.length} palabras que valían</button>;
+                })()}
               </div>
             ))}
             <div className="card list">{today.map((g, i) => <div key={g.id} className="li"><Person uid={g.uid} right={<b>{i === 0 ? '🦄 ' : ''}{g.score}</b>} /></div>)}</div>
@@ -116,6 +145,7 @@ export function PalabraRara() {
                   ? <div className="card col center"><div className="big">+{p.res[p.k]!.pts}</div><div className="bold">«{p.res[p.k]!.word}» · {rarityName(p.res[p.k]!.pts)}</div></div>
                   : <div className="card center red bold">Tiempo. 0 puntos.</div>}
                 <button className="btn primary" onClick={next}>{p.k + 1 >= themes.length ? 'Ver resultado' : 'Siguiente tema'}</button>
+                <RaraList words={theme.words} mine={p.res[p.k]?.word} />
               </>
             ) : maybe ? (
               <div className="card col center">
