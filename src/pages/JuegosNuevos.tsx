@@ -190,12 +190,12 @@ export function MasOMenos() {
   };
   useEffect(() => { if (prog?.over && !done) finish(prog.hits); }, [prog?.over, !!done]);
   const choose = (c: 'a' | 'b' | '__tiempo') => {
-    if (!prog || p.picked || !r) return;
+    if (!prog || p.picked || p.over || !r) return;
     const ok = c !== '__tiempo' && (c === 'a' ? r.a.value > r.b.value : r.b.value > r.a.value);
     const hits = p.hits + (ok ? 1 : 0);
     setProg({ ...p, picked: c, hits, over: !ok || p.i + 1 >= rounds.length });
   };
-  useEffect(() => { if (prog && p.i >= 0 && !p.picked && p.deadline && left === 0) choose('__tiempo'); }, [left === 0, p.i, p.picked]);
+  useEffect(() => { if (prog && p.i >= 0 && !p.picked && !p.over && p.deadline && left === 0) choose('__tiempo'); }, [left === 0, p.i, p.picked, p.over]);
   const next = () => setProg({ i: p.i + 1, hits: p.hits, deadline: Date.now() + MOM_SECONDS * 1000, picked: null, over: false });
   const today = s.games.filter((g) => g.game === 'masomenos' && g.day === s.today).sort((a, b) => b.score - a.score);
 
