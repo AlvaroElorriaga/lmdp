@@ -23,7 +23,8 @@ export const firebaseConfig = {
  */
 export const vapidKey = 'BNqMWWg8RypcZ4JPT6gQDxUDfJKUsa0EFrcS3fs4XOLi7XFbK4D9eyoIaYISws9fMj4xTyoCPru5OrMIGOpQS2M';
 
-export const demoMode = !firebaseConfig.apiKey;
+/** Modo prueba también si se arranca en local con VITE_DEMO=1 (para capturas sin tocar datos reales). */
+export const demoMode = !firebaseConfig.apiKey || import.meta.env.VITE_DEMO === '1';
 
 export let app: FirebaseApp | null = null;
 export let auth: Auth | null = null;

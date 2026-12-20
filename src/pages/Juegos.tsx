@@ -1,20 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../data/store';
 import { Top, go, Coins, useAct, Person, Name, Countdown, Seg, toast } from '../components/ui';
 import { MapPick, type Pt } from '../components/MapPick';
 import { readPhoto } from '../lib/photo';
 import {
-  canUploadGeo, uploadGeo, guessGeo, geoAuthorFor, earnGame, surpriseStart, clickSurprise, nameById, unusedPurchase, usePurchase,
+  canUploadGeo, uploadGeo, guessGeo, geoAuthorFor, earnGame, nameById, unusedPurchase, usePurchase,
   predDeadline, predPayDay, answerPreds, setPredAnswer, payPreds, walletOf, ensureWorldRound, guessWorld,
+  loadProgress, saveProgress, conocesAuthorFor, conocesDeadline,
 } from '../data/actions';
 import { TRIVIA } from '../content/content';
 import WORDS from '../content/palabras-dia.json';
 import VALID from '../content/palabras-validas.json';
 import { seeded, shuffle } from '../lib/rand';
-import { dayNumber, fmtDayId, fmtTime, HOUR, madrid } from '../lib/time';
+import { dayId, dayNumber, fmtDayId, DAY, HOUR, madrid } from '../lib/time';
 import { distanceM, fmtDist } from '../lib/geo';
 import { ECO, FEATURES } from '../lib/economy';
-import { demoMode } from '../firebase';
 import { WeeklyCard } from './Semana';
 
 export function Juegos() {
@@ -22,17 +22,25 @@ export function Juegos() {
   const g = (game: string) => s.games.find((x) => x.game === game && x.day === s.today && x.uid === s.uid);
   const geo = s.geoRounds.find((r) => r.day === s.today);
   const geoDone = geo && s.geoGuesses.some((x) => x.round === geo.id && x.uid === s.uid);
-  const sStart = surpriseStart(s);
-  const sLive = s.now >= sStart && s.now < sStart + HOUR && !g('sorpresa');
   const w = walletOf(s, s.uid!);
   const earned = w?.gamesDay === s.today ? w.gamesEarned || 0 : 0;
   const pw = s.predWeeks.find((p) => p.week === s.week);
   const predDone = s.predAnswers.some((a) => a.week === s.week && a.uid === s.uid);
+  const tomorrow = dayId(s.now + DAY);
+  const conToday = s.conoces.find((c) => c.day === s.today);
+  const conAuthor = conocesAuthorFor(s, s.today);
+  const myTurnTomorrow = conocesAuthorFor(s, tomorrow) === s.uid && s.now < conocesDeadline(tomorrow);
+  const preparedTomorrow = s.conoces.some((c) => c.day === tomorrow);
+  const conSub = myTurnTomorrow && !preparedTomorrow ? 'Mañana te toca: prepara tus preguntas'
+    : conToday ? (conToday.uid === s.uid ? 'Hoy preguntan por ti' : g('conoces') ? `${g('conoces')!.score}/5 hoy` : `Hoy: ${nameById(conToday.uid)}`)
+    : conAuthor ? `Hoy le tocaba a ${nameById(conAuthor)}` : 'Cada día, uno';
   const cards: [string, string, string, string, boolean][] = [
     ['mundo', '🌍', '¿Dónde es?', g('mundo') ? `${g('mundo')!.score.toLocaleString('es-ES')} puntos hoy` : 'Una foto del mundo', !g('mundo')],
     ['trivial', '🧠', 'Trivial', g('trivial') ? `${g('trivial')!.score}/10 hoy` : '10 preguntas', !g('trivial')],
     ['palabra', '🔤', 'Palabra del día', g('palabra') ? (g('palabra')!.score <= 6 ? `En ${g('palabra')!.score}` : 'Fallada') : '6 intentos', !g('palabra')],
-    ['sorpresa', '🔔', 'Notificación sorpresa', g('sorpresa') ? `+${g('sorpresa')!.coins} hoy` : sLive ? '¡Está sonando!' : s.now < sStart ? 'Hoy aún no ha sonado' : 'Hoy ya pasó', sLive],
+    ['rara', '🦄', 'Palabra rara', g('rara') ? `${g('rara')!.score} puntos hoy` : '7 temas', !g('rara')],
+    ['masomenos', '⚖️', 'Más o menos', g('masomenos') ? `${g('masomenos')!.score} seguidos hoy` : '¿Cuál tiene más?', !g('masomenos')],
+    ['conoces', '🤔', '¿Me conoces?', conSub, (myTurnTomorrow && !preparedTomorrow) || (!!conToday && conToday.uid !== s.uid && !g('conoces'))],
     ['predicciones', '🔮', 'Predicciones', predDone ? 'Hechas esta semana' : pw && s.now < predDeadline(pw.week) ? 'Hasta el martes' : 'Cerradas', !predDone && !!pw && s.now < predDeadline(pw.week)],
   ];
   return (
@@ -247,32 +255,50 @@ function triviaFor(day: string) {
   });
 }
 
+/** Partida guardada en la nube: undefined = cargando. Al salir y volver se sigue donde se dejó. */
+export function useProgress<T>(game: string, day: string): [T | null | undefined, (v: T) => void] {
+  const [v, setV] = useState<T | null | undefined>(undefined);
+  useEffect(() => {
+    let alive = true;
+    setV(undefined);
+    loadProgress<T>(game, day).then((d) => { if (alive) setV(d); }).catch(() => { if (alive) setV(null); });
+    return () => { alive = false; };
+  }, [game, day]);
+  const save = (nv: T) => { setV(nv); saveProgress(game, day, nv).catch((e) => toast(e.message || 'No se ha podido guardar', 'err')); };
+  return [v, save];
+}
+
+type TriviaProg = { i: number; score: number; deadline: number; picked: string | null };
+
 export function Trivia() {
   const s = useApp();
   const { run } = useAct();
   const qs = useMemo(() => triviaFor(s.today), [s.today]);
   const done = s.games.find((g) => g.game === 'trivial' && g.day === s.today && g.uid === s.uid);
-  const [i, setI] = useState(-1);
-  const [picked, setPicked] = useState<string | null>(null);
-  const [score, setScore] = useState(0);
-  const [deadline, setDeadline] = useState(0);
+  const [prog, setProg] = useProgress<TriviaProg>('trivial', s.today);
+  const { i, score, deadline, picked } = prog ?? { i: -1, score: 0, deadline: 0, picked: null };
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 250); return () => clearInterval(t); }, []);
   const q = qs[i];
   const timeLeft = Math.max(0, deadline - Date.now());
   useEffect(() => {
-    if (i >= 0 && i < 10 && !picked && timeLeft === 0 && deadline) setPicked('__tiempo');
+    if (prog && i >= 0 && i < 10 && !picked && timeLeft === 0 && deadline) setProg({ ...prog, picked: '__tiempo' });
   }, [timeLeft, i, picked, deadline]);
+  const paid = useRef(false);
+  const finish = (sc: number) => { if (paid.current) return; paid.current = true; run(() => earnGame('trivial', s.today, sc, sc * 5), (c) => `+${c} monedas`); };
+  // Si se cerró la app justo al acabar, se cobra al volver.
+  useEffect(() => { if (prog && prog.i >= 10 && !done) finish(prog.score); }, [prog?.i, !!done]);
   const nextQ = () => {
-    if (i + 1 >= 10) { const sc = score; setI(10); run(() => earnGame('trivial', s.today, sc, sc * 5), (c) => `+${c} monedas`); return; }
-    setI(i + 1); setPicked(null); setDeadline(Date.now() + 15000);
+    if (i + 1 >= 10) { setProg({ i: 10, score, deadline: 0, picked: null }); finish(score); return; }
+    setProg({ i: i + 1, score, deadline: Date.now() + 15000, picked: null });
   };
+  const choose = (a: string) => { if (prog && !picked) setProg({ ...prog, picked: a, score: a === q.ok ? score + 1 : score }); };
   const today = s.games.filter((g) => g.game === 'trivial' && g.day === s.today).sort((a, b) => b.score - a.score);
   return (
     <>
       <Top title="Trivial" backBtn />
       <div className="page">
-        {done || i === 10 ? (
+        {prog === undefined && !done ? <div className="card center dim">Cargando…</div> : done || i >= 10 ? (
           <>
             <div className="card center col"><div className="big">{done?.score ?? score}/10</div><div className="dim">Mañana, 10 preguntas nuevas.</div></div>
             <div className="card list">{today.map((g) => <div key={g.id} className="li"><Person uid={g.uid} right={<b>{g.score}/10</b>} /></div>)}</div>
@@ -281,7 +307,7 @@ export function Trivia() {
           <div className="card col center">
             <div style={{ fontSize: 48 }}>🧠</div>
             <h2>10 preguntas de cultura general</h2>
-            <div className="dim">15 segundos cada una. 5 monedas por acierto. Las mismas para todos hoy. Solo una partida al día.</div>
+            <div className="dim">15 segundos cada una. 5 monedas por acierto. Las mismas para todos hoy. Solo una partida al día: si sales a medias, al volver sigues donde lo dejaste y el reloj no se para.</div>
             <button className="btn primary" onClick={nextQ}>Empezar</button>
           </div>
         ) : (
@@ -291,7 +317,7 @@ export function Trivia() {
             <h2 style={{ margin: '8px 0' }}>{q.q}</h2>
             {q.answers.map((a) => {
               const cls = picked ? (a === q.ok ? 'win' : a === picked ? 'on' : '') : '';
-              return <button key={a} className={`opt ${cls}`} disabled={!!picked} onClick={() => { setPicked(a); if (a === q.ok) setScore(score + 1); }}><span className="bold">{a}</span></button>;
+              return <button key={a} className={`opt ${cls}`} disabled={!!picked} onClick={() => choose(a)}><span className="bold">{a}</span></button>;
             })}
             {picked && <div className={picked === q.ok ? 'green bold' : 'red bold'}>{picked === q.ok ? '¡Bien!' : picked === '__tiempo' ? `Tiempo. Era: ${q.ok}` : `Era: ${q.ok}`}</div>}
             {picked && <button className="btn primary" onClick={nextQ}>{i === 9 ? 'Terminar' : 'Siguiente'}</button>}
@@ -320,13 +346,14 @@ export function Wordle() {
   const s = useApp();
   const { run } = useAct();
   const word = wordFor(s.today);
-  const key = `lmdp-palabra-${s.today}-${s.uid}`;
-  const [guesses, setGuesses] = useState<string[]>(() => JSON.parse(localStorage.getItem(key) || '[]'));
+  // Los intentos se guardan en la nube: cambiar de móvil o borrar datos no da intentos nuevos.
+  const [prog, setProg] = useProgress<{ guesses: string[] }>('palabra', s.today);
+  const guesses = prog?.guesses ?? (prog === null ? JSON.parse(localStorage.getItem(`lmdp-palabra-${s.today}-${s.uid}`) || '[]') as string[] : []);
+  const setGuesses = (g: string[]) => setProg({ guesses: g });
   const [cur, setCur] = useState('');
   const done = s.games.find((g) => g.game === 'palabra' && g.day === s.today && g.uid === s.uid);
   const won = guesses.includes(word);
   const over = won || guesses.length >= 6;
-  useEffect(() => { localStorage.setItem(key, JSON.stringify(guesses)); }, [guesses, key]);
   const letters: Record<string, string> = {};
   guesses.forEach((g) => colorize(g, word).split('').forEach((c, i) => { const l = g[i]; if (c === 'g' || (c === 'y' && letters[l] !== 'g') || !letters[l]) letters[l] = c; }));
   const submit = () => {
@@ -341,7 +368,7 @@ export function Wordle() {
     }
   };
   const press = (k: string) => {
-    if (over || done) return;
+    if (over || done || prog === undefined) return;
     if (k === '<') setCur(cur.slice(0, -1));
     else if (k === '>') submit();
     else if (cur.length < 5) setCur(cur + k);
@@ -378,40 +405,6 @@ export function Wordle() {
             ))}
           </div>
         )}
-      </div>
-    </>
-  );
-}
-
-/* ---------------- Notificación sorpresa ---------------- */
-
-export function Sorpresa() {
-  const s = useApp();
-  const { busy, run } = useAct();
-  const start = surpriseStart(s);
-  const mine = s.games.find((g) => g.game === 'sorpresa' && g.day === s.today && g.uid === s.uid);
-  const live = s.now >= start && s.now < start + HOUR;
-  const list = s.games.filter((g) => g.game === 'sorpresa' && g.day === s.today).sort((a, b) => a.score - b.score);
-  const [, tick] = useState(0);
-  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
-  const liveNow = Date.now() >= start && Date.now() < start + HOUR;
-  return (
-    <>
-      <Top title="Notificación sorpresa" backBtn />
-      <div className="page">
-        <div className="card col center">
-          <div style={{ fontSize: 50 }}>🔔</div>
-          <div className="dim">Una vez al día, a una hora al azar entre las 10:00 y las 23:00, llega un aviso a todos. Cuanto antes pulses, más monedas (hasta 40, y 10 extra al primero). Después de una hora ya no da nada.</div>
-          {mine ? (
-            <div className="bold green">Hoy: {Math.round(mine.score / 60)} min {mine.score % 60} s · +{mine.coins}</div>
-          ) : liveNow || live ? (
-            <button className="btn primary" style={{ fontSize: 22, minHeight: 80 }} disabled={busy} onClick={() => run(() => clickSurprise(), (r) => `+${r.coins} monedas`)}>¡LO HE VISTO!</button>
-          ) : Date.now() < start ? (
-            <div className="bold">Hoy todavía no ha sonado. Ten las notificaciones activadas.</div>
-          ) : <div className="bold">Hoy ya sonó a las {fmtTime(start)}. Mañana más.</div>}
-          {demoMode && !mine && !liveNow && <div className="dim">Modo prueba: hoy suena a las {fmtTime(start)}.</div>}
-        </div>
-        {list.length > 0 && <div className="card list">{list.map((g, i) => <div key={g.id} className="li"><Person uid={g.uid} sub={`${Math.floor(g.score / 60)} min ${g.score % 60} s`} right={<b>{i === 0 ? '⚡ ' : ''}+{g.coins}</b>} /></div>)}</div>}
       </div>
     </>
   );

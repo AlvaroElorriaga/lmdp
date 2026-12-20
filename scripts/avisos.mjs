@@ -1,7 +1,7 @@
 /**
  * Proceso automático de LMDP (lo ejecuta GitHub cada 5 minutos, gratis):
  *  1. Manda al móvil los avisos que deja la app en la colección «outbox».
- *  2. Lanza la «notificación sorpresa» del día a su hora.
+ *  2. ¿Me conoces?: recuerda al protagonista de mañana que prepare sus preguntas y avisa a los demás cuando las hay.
  *  3. Si hay clave de football-data.org, carga los partidos de Liga y sus resultados (cada hora).
  *  4. Si hay clave de the-odds-api.com, pone las probabilidades de las casas reales (cada 12 horas).
  */
@@ -33,7 +33,6 @@ function seeded(seed) {
   let a = hash(seed) || 1;
   return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-function surpriseTime(day) { const r = seeded(`sorpresa-${day}`); const h = 10 + Math.floor(r() * 13); const m = Math.floor(r() * 60); return madridTime(day, h, m); }
 
 /* ---------- Cuotas (igual que en la app) ---------- */
 const MARGIN = 0.06;
@@ -85,7 +84,7 @@ async function send(uids, cat, title, body, url = '') {
 
 const out = await db.collection('outbox').get();
 // GitHub a veces se retrasa horas. Para no soltar 30 avisos de golpe:
-//  - lo que ya no sirve (quedada, apuestas nuevas, sorpresa) se tira si tiene más de 1 hora;
+//  - lo que ya no sirve (quedada, apuestas nuevas…) se tira si tiene más de 1 hora;
 //  - todo se tira si tiene más de 6 horas (salvo resultados y duelos, hasta 1 día);
 //  - si a alguien le tocan 3 o más a la vez, le llega uno solo con el resumen.
 const SHORT = new Set(['quedada', 'apuestas', 'sorpresa', 'geo', 'tienda', 'porra']);
@@ -119,15 +118,36 @@ for (const [u, list] of Object.entries(perUser)) {
 
 await db.collection('meta').doc('avisos').set({ runAt: now }, { merge: true });
 
-/* ---------- Notificación sorpresa ---------- */
+/* ---------- ¿Me conoces? ---------- */
+// Mismo turno que en la app: usuarios por orden de alta y uno cada día.
 const today = dayId(now);
-const sRef = db.collection('meta').doc(`sorpresa_${today}`);
-const sDoc = await sRef.get();
-if (!sDoc.exists && now >= surpriseTime(today) && now < surpriseTime(today) + HOUR) {
-  await sRef.set({ sentAt: now });
-  const n = await send(Object.keys(users), 'sorpresa', '🔔 ¡SORPRESA!', 'Corre a pulsar el botón: cuanto antes, más monedas', '#/juego/sorpresa');
-  console.log('Sorpresa enviada a', n);
-}
+const dayNumber = (day) => { const [y, m, d] = day.split('-').map(Number); return Math.floor(Date.UTC(y, m - 1, d) / DAY); };
+const order = Object.entries(users).sort((a, b) => (a[1].createdAt ?? 0) - (b[1].createdAt ?? 0) || a[0].localeCompare(b[0])).map(([id]) => id);
+const conocesAuthor = (day) => (order.length ? order[(dayNumber(day) + 3) % order.length] : null);
+const nameOf = (u) => users[u]?.name || '¿?';
+try {
+  const h = madrid(now).h;
+  // A partir de las 19:00, recordar al de mañana que prepare sus preguntas (una vez).
+  const tomorrow = dayId(madridTime(today, 12) + DAY);
+  const tAuthor = conocesAuthor(tomorrow);
+  if (tAuthor && h >= 19 && h < 23) {
+    const flag = db.collection('meta').doc(`conoces_aviso_${tomorrow}`);
+    if (!(await flag.get()).exists && !(await db.collection('conoces').doc(tomorrow).get()).exists) {
+      await flag.set({ at: now });
+      console.log('Recordatorio ¿Me conoces? →', await send([tAuthor], 'conoces', '🤔 Mañana te toca', 'Prepara tus 5 preguntas de ¿Me conoces? antes de las 23:00', '#/juego/conoces'));
+    }
+  }
+  // Desde las 9:00, avisar a los demás de que ya hay preguntas (una vez).
+  const round = await db.collection('conoces').doc(today).get();
+  if (round.exists && h >= 9) {
+    const flag = db.collection('meta').doc(`conoces_hoy_${today}`);
+    if (!(await flag.get()).exists) {
+      await flag.set({ at: now });
+      const author = round.data().uid;
+      console.log('Aviso ¿Me conoces? →', await send(Object.keys(users).filter((u) => u !== author), 'conoces', '🤔 ¿Me conoces?', `¿Cuánto conoces a ${nameOf(author)}? Contesta sus 5 preguntas`, '#/juego/conoces'));
+    }
+  }
+} catch (e) { console.error('¿Me conoces?', e.message); }
 
 /* ---------- Liga (football-data.org) ---------- */
 const metaRef = db.collection('meta').doc('liga');

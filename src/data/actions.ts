@@ -8,6 +8,8 @@ import { seeded, shuffle, pick } from '../lib/rand';
 import { QUEDADA_TEMPLATES, CANCIONES, type OptSpec, type Template } from '../content/plantillas';
 import { SHOP, NAME_COLORS, type ShopItem } from '../content/tienda';
 import { PRED_BANK } from '../content/predicciones';
+import { matchesAny } from '../lib/norm';
+import type { ConocesQ, ConocesRound } from '../types';
 import type { Bet, Match, Option, Purchase, Quedada, Stake, User, Wallet, GeoRound, PredWeek, Stock, WorldRound, LiveGame, MisionSlot, Holding } from '../types';
 import { impostorWords, MISIONES, MISION_COINS } from '../content/directo';
 import { demoMode } from '../firebase';
@@ -1160,26 +1162,106 @@ export async function guessWorld(r: WorldRound, g: { lat: number; lng: number })
   return { dist, score, coins };
 }
 
-/* Sorpresa: hora al azar del día (la misma para todos). */
-export function surpriseTime(day: string) {
-  const rnd = seeded(`sorpresa-${day}`);
-  const h = 10 + Math.floor(rnd() * 13);
-  const m = Math.floor(rnd() * 60);
-  return madridTime(day, h, m);
+/* Partidas a medias: se guardan en la nube para que salir y volver no permita empezar de cero
+   (ni en otro móvil). Una por juego, día y persona. */
+const progId = (game: string, day: string) => `${game}_${day}_${me()}`;
+export async function loadProgress<T = any>(game: string, day: string): Promise<T | null> {
+  const d = await backend.get('progress', progId(game, day));
+  return d ? (d.data as T) : null;
 }
-export function surpriseStart(s: State, day = s.today) {
-  const sent = s.meta[`sorpresa_${day}`]?.sentAt as number | undefined;
-  return sent ?? surpriseTime(day);
+export async function saveProgress(game: string, day: string, data: any) {
+  await backend.set('progress', progId(game, day), { game, day, uid: me(), at: Date.now(), data });
 }
-export async function clickSurprise() {
+
+/* Palabra rara: al ganador de cada día (el que más puntos hizo) le cae un premio al día siguiente. */
+export async function settleRara(day: string) {
   const s = S();
-  const start = surpriseStart(s);
-  const delay = Date.now() - start;
-  if (delay < 0) fail('Todavía no ha sonado');
-  if (delay > HOUR) fail('Ya ha pasado más de una hora');
-  const first = !s.games.some((g) => g.game === 'sorpresa' && g.day === s.today);
-  const coins = Math.round(40 * (1 - delay / HOUR)) + (first ? 10 : 0);
-  return { delay, coins: await earnGame('sorpresa', s.today, Math.round(delay / 1000), coins, { first }) };
+  if (day >= s.today || s.meta[`rara_${day}`]) return;
+  const list = s.games.filter((g) => g.game === 'rara' && g.day === day);
+  if (!list.length) return;
+  const best = Math.max(...list.map((g) => g.score));
+  if (best <= 0) return;
+  const winners = list.filter((g) => g.score === best).map((g) => g.uid);
+  const done = await backend.tx(async (t) => {
+    if (await t.get('meta', `rara_${day}`)) return false;
+    const ws = await readWallets(t, s.season, winners);
+    t.set('meta', `rara_${day}`, { winners, points: best, prize: ECO.raraWinner, at: Date.now() });
+    for (const u of winners) credit(t, s.season, ws, u, ECO.raraWinner);
+    return true;
+  });
+  if (done) await feedAdd(`🦄 ${joinNames(winners.map(nameById))} ganó la Palabra rara del ${Number(day.slice(8))} con ${best} puntos (+${ECO.raraWinner})`, 'juego');
+}
+
+/* ¿Me conoces?: cada día le toca a uno, por turno. Prepara sus 5 preguntas antes de las 23:00 del día anterior. */
+export function conocesAuthorFor(s: State, day: string) {
+  const order = [...s.users].sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0) || a.id.localeCompare(b.id));
+  if (!order.length) return null;
+  return order[(dayNumber(madridTime(day, 12)) + 3) % order.length].id;
+}
+export const conocesDeadline = (day: string) => madridTime(dayId(madridTime(day, 12) - DAY), 23, 0);
+
+export async function saveConoces(day: string, questions: ConocesQ[]) {
+  const s = S();
+  const uid = me();
+  if (conocesAuthorFor(s, day) !== uid) fail('No te toca');
+  if (Date.now() > conocesDeadline(day)) fail('Se ha pasado la hora (las 23:00 del día anterior)');
+  if (questions.length !== 5) fail('Tienen que ser 5 preguntas');
+  questions.forEach((q, i) => {
+    const n = `Pregunta ${i + 1}: `;
+    if (!q.q.trim()) fail(`${n}falta la pregunta`);
+    if (q.type === 'opciones' && (q.options?.length !== 4 || q.options.some((o) => !o.trim()) || new Set(q.options.map((o) => o.trim().toLowerCase())).size !== 4)) fail(`${n}pon 4 opciones distintas`);
+    if (q.type === 'opciones' && !q.options!.includes(String(q.answer))) fail(`${n}marca la opción buena`);
+    if (q.type === 'texto' && !(q.accepted?.some((a) => a.trim()))) fail(`${n}escribe al menos una respuesta buena`);
+    if (q.type === 'numero' && !Number.isFinite(Number(q.answer))) fail(`${n}pon el número`);
+    if (q.type === 'fecha' && !/^\d{2}-\d{2}$/.test(String(q.answer))) fail(`${n}elige el día y el mes`);
+    if (q.type === 'hora' && !/^\d{2}:\d{2}$/.test(String(q.answer))) fail(`${n}pon la hora`);
+    if (q.type === 'amigo' && !s.userMap[String(q.answer)]) fail(`${n}elige al amigo`);
+  });
+  const clean = questions.map((q) => ({
+    q: q.q.trim(), type: q.type, answer: q.type === 'numero' ? Number(q.answer) : q.type === 'texto' ? q.accepted!.map((a) => a.trim()).filter(Boolean)[0] : String(q.answer),
+    ...(q.type === 'opciones' ? { options: q.options!.map((o) => o.trim()) } : {}),
+    ...(q.type === 'texto' ? { accepted: q.accepted!.map((a) => a.trim()).filter(Boolean) } : {}),
+  }));
+  const first = !(await backend.get('conoces', day));
+  await backend.set('conoces', day, { day, uid, questions: clean, at: Date.now() });
+  if (first) {
+    await earnGame('conoces-autor', day, 0, ECO.conocesAuthor).catch(() => 0);
+    await feedAdd(`🤔 ${nameById(uid)} ya ha preparado sus preguntas de ¿Me conoces? para mañana`, 'juego');
+  }
+}
+
+/** ¿Está bien contestada? */
+export function conocesRight(q: ConocesQ, a: any) {
+  if (a == null || a === '') return false;
+  switch (q.type) {
+    case 'numero': return Number(a) === Number(q.answer);
+    case 'hora': {
+      const m = (x: string) => { const [h, mi] = String(x).split(':').map(Number); return h * 60 + mi; };
+      const d = Math.abs(m(a) - m(String(q.answer)));
+      return Math.min(d, 1440 - d) <= 15;
+    }
+    case 'texto': return matchesAny(String(a), q.accepted ?? [String(q.answer)]);
+    default: return String(a) === String(q.answer);
+  }
+}
+
+export async function answerConoces(r: ConocesRound, answers: any[]) {
+  if (r.uid === me()) fail('Son tus preguntas');
+  const hits = r.questions.filter((q, i) => conocesRight(q, answers[i])).length;
+  const coins = await earnGame('conoces', r.day, hits, hits * ECO.conocesHit, { answers });
+  return { hits, coins };
+}
+
+/** Días en los que al protagonista se le olvidó preparar las preguntas (desde que se juega). */
+export function conocesForgotten(s: State) {
+  const days = s.conoces.map((c) => c.day).sort();
+  if (!days.length) return [] as { day: string; uid: string }[];
+  const out: { day: string; uid: string }[] = [];
+  for (let t = madridTime(days[0], 12); dayId(t) < s.today; t += DAY) {
+    const d = dayId(t);
+    if (!s.conoces.some((c) => c.day === d)) { const u = conocesAuthorFor(s, d); if (u) out.push({ day: d, uid: u }); }
+  }
+  return out.reverse();
 }
 
 /* Predicciones semanales */
@@ -1546,6 +1628,7 @@ export async function runLazyJobs() {
       () => ensurePredWeek(),
       ...s.matches.filter((m) => m.result && !m.paid).map((m) => () => settleMatch(m.id)),
       ...s.geoRounds.filter((r) => !r.paid && Date.now() > r.closesAt).map((r) => () => settleGeoAuthor(r)),
+      ...[1, 2, 3].map((k) => dayId(Date.now() - k * DAY)).map((d) => () => settleRara(d)),
       ...s.matches.filter((m) => !s.bets.some((b) => b.id === `m_${m.id}`) && m.kickoff > Date.now()).map((m) => () => createMatchBet(m)),
     ];
     for (const j of jobs) { try { await j(); } catch (e) { console.warn(e); } }

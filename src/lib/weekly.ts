@@ -17,17 +17,6 @@ export function weeklyBoards(s: State, week: string): Board[] {
     }
     return Object.entries(acc).map(([uid, a]) => ({ uid, ...a }));
   };
-  // Sorpresa: cuenta las veces que fuiste el más rápido del día.
-  const sorpresa: Record<string, { value: number; days: number }> = {};
-  const byDay: Record<string, typeof inWeek> = {};
-  inWeek.filter((g) => g.game === 'sorpresa').forEach((g) => (byDay[g.day] = [...(byDay[g.day] || []), g]));
-  for (const list of Object.values(byDay)) {
-    const best = Math.min(...list.map((g) => g.score));
-    for (const g of list) {
-      const a = (sorpresa[g.uid] = sorpresa[g.uid] || { value: 0, days: 0 });
-      a.days++; if (g.score === best) a.value++;
-    }
-  }
   const coins: Record<string, { value: number; days: number }> = {};
   for (const g of inWeek) { const a = (coins[g.uid] = coins[g.uid] || { value: 0, days: 0 }); a.value += g.coins || 0; a.days++; }
   for (const p of s.predAnswers.filter((x) => x.week === week && x.coins)) { const a = (coins[p.uid] = coins[p.uid] || { value: 0, days: 0 }); a.value += p.coins || 0; }
@@ -38,7 +27,9 @@ export function weeklyBoards(s: State, week: string): Board[] {
     { id: 'geo', em: '📸', name: 'Fotos de amigos', unit: 'puntos', rows: sum('geo', (x) => x) },
     { id: 'trivial', em: '🧠', name: 'Trivial', unit: 'aciertos', rows: sum('trivial', (x) => x) },
     { id: 'palabra', em: '🔤', name: 'Palabra del día', unit: 'puntos (6 si aciertas a la 1.ª, 1 a la 6.ª)', rows: sum('palabra', (x) => (x <= 6 ? 7 - x : 0)) },
-    { id: 'sorpresa', em: '🔔', name: 'Notificación sorpresa', unit: 'veces el más rápido', rows: Object.entries(sorpresa).map(([uid, a]) => ({ uid, ...a })) },
+    { id: 'rara', em: '🦄', name: 'Palabra rara', unit: 'puntos', rows: sum('rara', (x) => x) },
+    { id: 'masomenos', em: '⚖️', name: 'Más o menos', unit: 'aciertos seguidos', rows: sum('masomenos', (x) => x) },
+    { id: 'conoces', em: '🤔', name: '¿Me conoces?', unit: 'aciertos', rows: sum('conoces', (x) => x) },
     { id: 'pred', em: '🔮', name: 'Predicciones', unit: 'monedas', rows: s.predAnswers.filter((x) => x.week === week).map((p) => ({ uid: p.uid, value: p.coins || 0, days: 1 })) },
   ];
   for (const b of boards) b.rows = b.rows.filter((r) => r.value > 0).sort((a, c) => c.value - a.value);

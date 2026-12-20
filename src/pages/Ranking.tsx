@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useApp } from '../data/store';
 import { Top, Coins, Person, Avatar, Name, useAct, Sheet, Seg, go } from '../components/ui';
-import { ranking, buyItem, usePurchase, balanceOf, nameById, isLast, myQuedada, inPlayOf, repairStake } from '../data/actions';
+import { ranking, buyItem, usePurchase, balanceOf, nameById, isLast, myQuedada, inPlayOf, repairStake, conocesForgotten } from '../data/actions';
 import { SHOP, NAME_COLORS, type ShopItem } from '../content/tienda';
-import { seasonName, fmtDate } from '../lib/time';
+import { seasonName, fmtDate, fmtDayId } from '../lib/time';
 import { fmtCoins, ECO } from '../lib/economy';
 import type { Purchase } from '../types';
 
@@ -182,6 +182,7 @@ export function Muro() {
     for (const x of st) { if (x.payout) break; n++; }
     return { uid: u.id, n };
   }).filter((x) => x.n >= 2).sort((a, b) => b.n - a.n);
+  const forgot = conocesForgotten(s);
   return (
     <>
       <Top title="Muro de la vergüenza" backBtn />
@@ -200,6 +201,11 @@ export function Muro() {
         <div className="card list">
           {streaks.length === 0 && <div className="empty">Sin rachas de 2 o más perdidas seguidas.</div>}
           {streaks.map((x) => <div key={x.uid} className="li"><Person uid={x.uid} right={<b className="red">{x.n} seguidas</b>} /></div>)}
+        </div>
+        <div className="sec"><h2>🙈 Se olvidaron de ¿Me conoces?</h2></div>
+        <div className="card list">
+          {forgot.length === 0 && <div className="empty">Nadie se ha olvidado de preparar sus preguntas.</div>}
+          {forgot.slice(0, 10).map((x) => <div key={x.day} className="li"><Person uid={x.uid} right={<span className="dim">{fmtDayId(x.day)}</span>} /></div>)}
         </div>
         <div className="sec"><h2>📰 Lo último</h2></div>
         <div className="card list">

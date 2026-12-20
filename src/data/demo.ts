@@ -112,5 +112,20 @@ export function buildDemo() {
   put('games', `trivial_${today}_mikel`, { game: 'trivial', day: today, uid: 'mikel', score: 8, coins: 40, at: now - 2 * HOUR, season });
   put('games', `trivial_${today}_jon`, { game: 'trivial', day: today, uid: 'jon', score: 6, coins: 30, at: now - HOUR, season });
   put('games', `palabra_${today}_asier`, { game: 'palabra', day: today, uid: 'asier', score: 4, coins: 30, at: now - HOUR, season, detail: { grid: ['bbybb', 'gbybb', 'ggbgb', 'ggggg'] } });
+  put('games', `masomenos_${today}_ander`, { game: 'masomenos', day: today, uid: 'ander', score: 7, coins: 21, at: now - HOUR, season });
+  put('games', `masomenos_${today}_iker`, { game: 'masomenos', day: today, uid: 'iker', score: 4, coins: 12, at: now - 2 * HOUR, season });
+
+  // ¿Me conoces?: el protagonista de hoy, por turno (mismo cálculo que la app).
+  const dn = (day: string) => { const [y, m, d] = day.split('-').map(Number); return Math.floor(Date.UTC(y, m - 1, d) / DAY); };
+  const conAuthor = U[(dn(today) + 3) % U.length][0];
+  const other = U.find(([id]) => id !== conAuthor && id !== 'alvaro')![0];
+  put('conoces', today, { day: today, uid: conAuthor, at: now - 12 * HOUR, questions: [
+    { q: '¿Qué día es mi cumpleaños?', type: 'fecha', answer: '03-14' },
+    { q: '¿Qué pido siempre en el bar?', type: 'opciones', options: ['Kalimotxo', 'Caña', 'Zurito', 'Agua con gas'], answer: 'Zurito' },
+    { q: '¿Con quién de la cuadrilla hablo más por privado?', type: 'amigo', answer: other },
+    { q: '¿A qué hora me levanto los domingos?', type: 'hora', answer: '11:30' },
+    { q: '¿Cuál es mi comida favorita?', type: 'texto', answer: 'bacalao al pil pil', accepted: ['bacalao al pil pil', 'bacalao', 'pil pil'] },
+  ] });
+  put('games', `conoces_${today}_${other}`, { game: 'conoces', day: today, uid: other, score: 3, coins: 30, at: now - 3 * HOUR, season, detail: { answers: ['03-14', 'Caña', other, '11:00', 'bakalao'] } });
   return db;
 }

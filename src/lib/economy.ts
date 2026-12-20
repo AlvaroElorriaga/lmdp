@@ -15,7 +15,11 @@ export const ECO = {
   freePrize: 20,
   liveMinutes: 10,
   rescue: 0.1, // +10 % sobre lo que gane el último
-  gamesDailyCap: 150,
+  gamesDailyCap: 250,
+  raraWinner: 20, // premio al que más puntos hace en Palabra rara cada día
+  momHit: 3, // Más o menos: monedas por acierto
+  conocesHit: 10, // ¿Me conoces?: monedas por acierto
+  conocesAuthor: 30, // ¿Me conoces?: premio fijo al protagonista por preparar las preguntas
   liveDailyCap: 300, // máximo por noche con los juegos en directo
   casinoPlays: 20,
   casinoMaxBet: 50,
@@ -56,7 +60,7 @@ export const ECO_FIELDS: { group: string; items: [EcoKey, string, ('pct' | 'num'
   { group: 'Cuotas y límites', items: [['margin', 'Margen de la casa en las cuotas', 'pct'], ['safeOdds', 'Cuota «muy clara» (por debajo, máximo bajo)'], ['safeMax', 'Máximo en apuestas muy claras'], ['spectatorMargin', 'Margen extra para espectadores de duelos', 'pct'], ['spectatorMax', 'Máximo como espectador de un duelo']] },
   { group: 'Quedada', items: [['quedadaPerNight', 'Apuestas por noche'], ['quedadaMax', 'Máximo por apuesta de quedada'], ['freePrize', 'Premio del pronóstico gratis'], ['liveMinutes', 'Minutos abiertas para apostar'], ['liveDailyCap', 'Tope diario con juegos en directo']] },
   { group: 'Resultados', items: [['confirmsNeeded', 'Confirmaciones para dar un resultado por bueno'], ['voteAfterHours', 'Horas hasta que se pasa a votación']] },
-  { group: 'Juegos y casino', items: [['gamesDailyCap', 'Tope diario con los juegos'], ['casinoPlays', 'Jugadas de casino al día'], ['casinoMaxBet', 'Máximo por jugada de casino']] },
+  { group: 'Juegos y casino', items: [['gamesDailyCap', 'Tope diario con los juegos'], ['raraWinner', 'Premio al ganador diario de Palabra rara'], ['momHit', 'Más o menos: monedas por acierto'], ['conocesHit', '¿Me conoces?: monedas por acierto'], ['conocesAuthor', '¿Me conoces?: premio al protagonista'], ['casinoPlays', 'Jugadas de casino al día'], ['casinoMaxBet', 'Máximo por jugada de casino']] },
   { group: 'Porra y acciones', items: [['porraCoins1x2', 'Monedas por acertar 1X2'], ['porraCoinsExact', 'Monedas por resultado exacto'], ['stockStart', 'Precio inicial de una acción'], ['stockMaxQty', 'Máximo de acciones por persona']] },
 ];
 export const FEATURE_LABELS: Record<FeatureKey, string> = { porra: 'Porra de Liga', juegos: 'Juegos diarios', directo: 'Juegos en directo de la quedada', casino: 'Casino', acciones: 'Acciones de amigos' };

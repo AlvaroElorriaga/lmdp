@@ -6,7 +6,7 @@ Las apuestas de mentira de la cuadrilla (PWA para iPhone y Android).
 - Quedadas: solo en persona (ubicación), pronóstico gratis + apuesta opcional, votación de quién paga la ronda.
 - Duelos 1 contra 1 y 2 contra 1 con contraoferta; los demás apuestan con peor cuota y máximo 50.
 - Porra de Liga, tienda (se canjea cuando quieras), muro de la vergüenza, temporadas mensuales con campeón.
-- Juegos: Dónde y cuándo (sitio + fecha), trivial, palabra del día, notificación sorpresa, predicciones. Casino y acciones de amigos.
+- Juegos: Dónde y cuándo (sitio + fecha), trivial, palabra del día, palabra rara, más o menos, ¿me conoces?, predicciones. Casino y acciones de amigos.
 
 ## Publicar
 

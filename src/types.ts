@@ -145,6 +145,10 @@ export type GeoGuess = { id: string; round: string; uid: string; lat: number; ln
 
 export type GameResult = { id: string; game: string; day: string; uid: string; score: number; coins: number; at: number; detail?: any };
 
+/** ¿Me conoces?: una pregunta del protagonista. answer: texto de la opción buena, «MM-DD», número, «HH:MM» o uid. */
+export type ConocesQ = { q: string; type: 'opciones' | 'fecha' | 'numero' | 'hora' | 'amigo' | 'texto'; options?: string[]; answer: string | number; accepted?: string[] };
+export type ConocesRound = { id: string; day: string; uid: string; questions: ConocesQ[]; at: number };
+
 export type PredWeek = { id: string; week: string; questions: { q: string; options: string[]; answer?: number | null; by?: string | null }[]; paid?: boolean };
 export type PredAnswer = { id: string; week: string; uid: string; answers: number[]; at: number; coins?: number };
 
