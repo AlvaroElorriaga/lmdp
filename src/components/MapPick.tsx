@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { ponerFondo } from './mapaBase';
 
 export type Pt = { lat: number; lng: number; color?: string; label?: string };
 
@@ -16,12 +17,12 @@ export function MapPick({ value, onPick, points = [], lines = [], center = { lat
 
   useEffect(() => {
     if (!el.current || map.current) return;
-    const m = L.map(el.current, { zoomControl: false, attributionControl: true, worldCopyJump: true }).setView([center.lat, center.lng], zoom);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+    const m = L.map(el.current, { zoomControl: false, attributionControl: true, worldCopyJump: true, minZoom: 1, maxZoom: 19 }).setView([center.lat, center.lng], zoom);
     L.control.zoom({ position: 'bottomright' }).addTo(m);
     m.on('click', (e: L.LeafletMouseEvent) => cb.current?.({ lat: e.latlng.lat, lng: e.latlng.lng }));
     layer.current = L.layerGroup().addTo(m);
     map.current = m;
+    ponerFondo(m, () => map.current === m);
     return () => { m.remove(); map.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
