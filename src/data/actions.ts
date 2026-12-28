@@ -1291,13 +1291,16 @@ export async function answerPreds(week: string, answers: number[]) {
   await backend.set('predAnswers', `${week}_${me()}`, { week, uid: me(), answers, at: Date.now() });
 }
 
+/** Solo el administrador marca qué pasó y reparte. */
 export async function setPredAnswer(pw: PredWeek, qi: number, ans: number) {
+  needAdmin();
   if (Date.now() < predDeadline(pw.week)) fail('Primero tienen que cerrarse las respuestas (martes noche)');
   const qs = pw.questions.map((q, i) => (i === qi ? { ...q, answer: ans, by: me() } : q));
   await backend.update('preds', pw.id, { questions: qs });
 }
 
 export async function payPreds(pw: PredWeek) {
+  needAdmin();
   const s = S();
   if (Date.now() < predPayDay(pw.week)) fail('Se reparte a partir del domingo');
   if (pw.questions.some((q) => q.answer == null)) fail('Faltan respuestas por marcar');

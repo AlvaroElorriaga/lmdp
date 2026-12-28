@@ -421,13 +421,14 @@ export function Predicciones() {
   const [ans, setAns] = useState<number[]>([]);
   const all = pw ? s.predAnswers.filter((a) => a.week === pw.week) : [];
   const open = pw && s.now < predDeadline(pw.week);
+  const admin = !!s.me?.isAdmin;
   void madrid;
   return (
     <>
       <Top title="Predicciones" backBtn />
       <div className="page">
         <Seg value={tab} onChange={setTab} options={[['cur', 'Esta semana'], ['prev', 'La anterior']]} />
-        <div className="dim">5 preguntas cada lunes. Se responden gratis hasta el martes a las 23:59 y se reparten el domingo: 20 monedas por acierto y 50 extra si aciertas las 5.</div>
+        <div className="dim">5 preguntas cada lunes. Se responden gratis hasta el martes a las 23:59 y el administrador marca qué pasó y reparte desde el domingo: 20 monedas por acierto y 50 extra si aciertas las 5.</div>
         {!pw && <div className="empty">No hay predicciones de esa semana.</div>}
         {pw && pw.questions.map((q, i) => {
           const chosen = mine ? mine.answers[i] : ans[i];
@@ -440,9 +441,9 @@ export function Predicciones() {
                   return <button key={k} className={`chip ${chosen === k ? 'on' : ''} ${right ? 'ok' : ''}`} disabled={!open || !!mine} onClick={() => { const a = [...ans]; a[i] = k; setAns(a); }}>{right && '✓ '}{o}</button>;
                 })}
               </div>
-              {!open && !pw.paid && (
+              {admin && !open && !pw.paid && (
                 <div className="row wrap">
-                  <span className="dim">¿Qué pasó?</span>
+                  <span className="dim">👑 ¿Qué pasó?</span>
                   {q.options.map((o, k) => <button key={k} className={`chip ${q.answer === k ? 'ok' : ''}`} onClick={() => run(() => setPredAnswer(pw, i, k))}>{o}</button>)}
                   {q.by && <span className="dim">· lo marcó {nameById(q.by)}</span>}
                 </div>
@@ -451,7 +452,8 @@ export function Predicciones() {
           );
         })}
         {pw && open && !mine && <button className="btn primary" disabled={busy} onClick={() => run(() => answerPreds(pw.week, Array.from({ length: 5 }, (_, i) => ans[i] ?? -1)), 'Guardadas')}>Guardar predicciones</button>}
-        {pw && !open && !pw.paid && s.now >= predPayDay(pw.week) && <button className="btn primary" disabled={busy} onClick={() => run(() => payPreds(pw), 'Repartido')}>Repartir monedas</button>}
+        {pw && !open && !pw.paid && !admin && <div className="notice">Pendiente de que el administrador marque las respuestas y reparta.</div>}
+        {admin && pw && !open && !pw.paid && s.now >= predPayDay(pw.week) && <button className="btn primary" disabled={busy} onClick={() => run(() => payPreds(pw), 'Repartido')}>Repartir monedas</button>}
         {pw && <div className="card list">{all.map((a) => <div key={a.id} className="li"><Person uid={a.uid} sub={pw.paid ? `${a.answers.filter((x, i) => x === pw.questions[i].answer).length} de 5` : 'Ha respondido'} right={a.coins != null ? <b className="green">+{a.coins}</b> : null} /></div>)}</div>}
       </div>
     </>

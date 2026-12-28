@@ -14,7 +14,6 @@ export const PRED_BANK: { q: string; options: string[] }[] = [
   { q: '¿Quién ganará el GeoGuessr de la semana?', options: ['@people'] },
   { q: '¿Quién irá primero en el ranking el domingo?', options: ['@people'] },
   { q: '¿Quién irá último en el ranking el domingo?', options: ['@people'] },
-  { q: '¿De quién será la acción más cara el domingo?', options: ['@people'] },
   { q: '¿Habrá un duelo de más de 300 monedas?', options: ['Sí', 'No'] },
   { q: '¿Quién usará antes un privilegio de la tienda?', options: ['@people'] },
   { q: '¿Cuántas apuestas se crearán esta semana?', options: ['Menos de 10', '10-20', 'Más de 20'] },
