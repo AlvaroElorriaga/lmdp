@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useApp } from '../data/store';
 import { BetCard } from '../components/BetCard';
 import { Top, Sheet, Seg, go, Name } from '../components/ui';
-import { phase, todo } from '../lib/bets';
+import { phase, predsToPay, todo } from '../lib/bets';
 import { myQuedada, visibleTo } from '../data/actions';
 import { madrid, ago, seasonId, prevSeasonId, HOUR } from '../lib/time';
 import type { Bet } from '../types';
@@ -19,6 +19,7 @@ export function Home() {
   const uid = s.uid!;
   const bets = s.bets.filter((b) => b.kind !== 'match' && visibleTo(b, uid));
   const tasks = todo(s).filter((t) => t.bet.kind !== 'match');
+  const preds = predsToPay(s);
   const taskIds = new Set(tasks.map((t) => t.bet.id));
   const list = bets.filter((b) => {
     const ph = phase(b, s.now);
@@ -88,9 +89,18 @@ export function Home() {
           </div>
         ) : null}
 
-        {tasks.length > 0 && (
+        {tasks.length + preds.length > 0 && (
           <>
-            <div className="sec"><h2>Te toca</h2><span className="dim">{tasks.length}</span></div>
+            <div className="sec"><h2>Te toca</h2><span className="dim">{tasks.length + preds.length}</span></div>
+            {preds.map((p) => {
+              const left = p.questions.filter((x) => x.answer == null).length;
+              return (
+                <button key={p.id} className="card tap hl" style={{ textAlign: 'left' }} onClick={() => go(`#/juego/predicciones${p.week === s.week ? '' : '/anterior'}`)}>
+                  <div className="bold">🔮 Reparte las predicciones de {p.week === s.week ? 'esta semana' : 'la semana pasada'}</div>
+                  <div className="gold small bold" style={{ marginTop: 4 }}>👉 {left ? `Falta marcar qué pasó en ${left} de ${p.questions.length}` : 'Ya está todo marcado: solo queda repartir'}</div>
+                </button>
+              );
+            })}
             {tasks.map((t) => <BetCard key={t.bet.id} b={t.bet} why={t.why} />)}
           </>
         )}

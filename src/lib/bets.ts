@@ -1,6 +1,6 @@
 import type { Bet, Stake } from '../types';
 import type { State } from '../data/store';
-import { canVote, visibleTo } from '../data/actions';
+import { canVote, predPayDay, visibleTo } from '../data/actions';
 
 export type Phase = 'open' | 'closed' | 'voting' | 'pending' | 'resolved' | 'cancelled' | 'rejected';
 export function phase(b: Bet, now = Date.now()): Phase {
@@ -30,6 +30,13 @@ export function potOf(s: State, b: Bet) {
   let p = stakesOf(s, b.id).reduce((a, x) => a + x.amount, 0);
   if (b.duel) p += Object.values(b.duel.participants).reduce((a, x) => a + (x.paid ? x.amount : 0), 0);
   return p;
+}
+
+/** Predicciones que el administrador ya puede repartir (esta semana o la anterior, si alguien respondió). */
+export function predsToPay(s: State) {
+  if (!s.me?.isAdmin) return [];
+  const prev = s.predWeeks.map((p) => p.week).filter((w) => w < s.week).sort().pop();
+  return s.predWeeks.filter((p) => (p.week === s.week || p.week === prev) && !p.paid && s.now >= predPayDay(p.week) && s.predAnswers.some((a) => a.week === p.week));
 }
 
 /** Cosas que me tocan a mí ahora. */

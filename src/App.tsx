@@ -4,7 +4,7 @@ import { Toaster, useRoute, go, toast, useAct } from './components/ui';
 import { claimDaily, runLazyJobs } from './data/actions';
 import { backend } from './data/backend';
 import { demoMode } from './firebase';
-import { todo } from './lib/bets';
+import { predsToPay, todo } from './lib/bets';
 import { Home } from './pages/Home';
 import { BetPage } from './pages/BetPage';
 import { CreateBet, CreateDuel } from './pages/Create';
@@ -53,7 +53,7 @@ function Tabs() {
   const s = useApp();
   const r = useRoute();
   const tab = r[0] ?? '';
-  const n = todo(s).length;
+  const n = todo(s).length + predsToPay(s).length;
   const t = (id: string, path: string, ic: string, label: string, dot?: number) => (
     <button className={tab === id || (id === '' && ['apuesta', 'crear', 'duelo', 'quedada', 'directo'].includes(tab)) || (id === 'juegos' && ['juego', 'casino'].includes(tab)) || (id === 'ranking' && ['tienda', 'muro', 'perfil', 'ajustes', 'admin'].includes(tab)) ? 'on' : ''} onClick={() => go(path)}>
       <span className="ic">{ic}</span>{label}{dot ? <span className="dot">{dot}</span> : null}

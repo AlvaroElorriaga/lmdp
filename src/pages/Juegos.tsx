@@ -414,7 +414,7 @@ export function Wordle() {
 export function Predicciones() {
   const s = useApp();
   const { busy, run } = useAct();
-  const [tab, setTab] = useState<'cur' | 'prev'>('cur');
+  const [tab, setTab] = useState<'cur' | 'prev'>(location.hash.endsWith('/anterior') ? 'prev' : 'cur');
   const weeks = [...s.predWeeks].sort((a, b) => b.week.localeCompare(a.week));
   const pw = tab === 'cur' ? weeks.find((w) => w.week === s.week) : weeks.find((w) => w.week < s.week);
   const mine = pw && s.predAnswers.find((a) => a.week === pw.week && a.uid === s.uid);
