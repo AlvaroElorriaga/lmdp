@@ -147,7 +147,7 @@ export function BetPage({ id }: { id: string }) {
               </button>
             );
           })}
-          {ph === 'open' && <div className="dim">Cuota fija: se calcula al abrir {b.templateId ? 'con el historial' : ''} y no cambia. Cuánto se ha apostado sí se ve; quién, al cerrar.</div>}
+          {ph === 'open' && <div className="dim">{b.manualOdds ? `Cuota fija: la ha puesto a mano ${nameById(b.creator)} y no cambia.` : `Cuota fija: se calcula al abrir ${b.templateId ? 'con el historial ' : ''}y no cambia.`} Cuánto se ha apostado sí se ve; quién, al cerrar.</div>}
         </div>}
 
         {canPlay && (

@@ -59,6 +59,7 @@ export type Bet = {
   quedadaId?: string | null;
   freePrize?: number;
   maxStake?: number | null;
+  manualOdds?: boolean; // cuotas puestas a mano por el administrador
   proposals?: Proposal[];
   votes?: Record<string, string>;
   votingSince?: number | null;

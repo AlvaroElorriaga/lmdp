@@ -1,7 +1,7 @@
 import { backend, inc, newId, push, type Tx } from './backend';
 import { live, type State } from './store';
 import { weeklyBoards, winnersOf, shiftWeek, joinNames } from '../lib/weekly';
-import { ECO, buildOptions, maxStakeFor, payoutFor, probsFromHistory, oddsFor } from '../lib/economy';
+import { ECO, buildOptions, buildManualOptions, parseOdds, MANUAL_ODDS_MIN, MANUAL_ODDS_MAX, maxStakeFor, payoutFor, probsFromHistory, oddsFor, fmtOdds } from '../lib/economy';
 import { DAY, HOUR, dayId, dayNumber, madrid, madridTime, seasonId, weekId, prevSeasonId, seasonName } from '../lib/time';
 import { distanceM } from '../lib/geo';
 import { seeded, shuffle, pick } from '../lib/rand';
@@ -143,6 +143,8 @@ export type NewBet = {
   freePrize?: number;
   margin?: number;
   probs?: number[];
+  /** Cuotas a mano, en el orden de items. Solo el administrador. */
+  manualOdds?: number[] | null;
   id?: string;
 };
 
@@ -163,7 +165,12 @@ export async function createBet(nb: NewBet) {
   if (nb.closesAt <= Date.now() + 60000) fail('La apuesta tiene que cerrar dentro de más de un minuto');
   const ids = nb.items.map((i) => i.id);
   const h = nb.probs ? { probs: nb.probs, notes: undefined } : historyProbs(nb.templateId, ids);
-  const options = buildOptions(nb.items, h.probs, nb.margin ?? ECO.margin, h.notes);
+  const manual = nb.manualOdds ?? null;
+  if (manual) {
+    if (!s.me?.isAdmin) fail('Solo el administrador puede poner las cuotas a mano');
+    if (manual.length !== nb.items.length || manual.some((o) => parseOdds(String(o)) === null)) fail(`Pon una cuota entre ${fmtOdds(MANUAL_ODDS_MIN)} y ${MANUAL_ODDS_MAX} en cada opción`);
+  }
+  const options = manual ? buildManualOptions(nb.items, manual) : buildOptions(nb.items, h.probs, nb.margin ?? ECO.margin, h.notes);
   const id = nb.id ?? newId();
   const bet: Omit<Bet, 'id'> = {
     season: seasonId(),
@@ -179,6 +186,7 @@ export async function createBet(nb: NewBet) {
     templateId: nb.templateId ?? null,
     quedadaId: nb.quedadaId ?? null,
     maxStake: nb.maxStake ?? null,
+    ...(manual ? { manualOdds: true } : {}),
     freePrize: nb.freePrize ?? 0,
     proposals: [],
     votes: {},

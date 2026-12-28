@@ -88,6 +88,24 @@ export function buildOptions(items: { id: string; label: string }[], probs?: num
   return items.map((it, i) => ({ id: it.id, label: it.label, prob: ps[i], odds: oddsFor(ps[i], margin), ...(notes?.[i] ? { note: notes[i] } : {}) }));
 }
 
+/** Límites de las cuotas puestas a mano por el administrador. */
+export const MANUAL_ODDS_MIN = 1.01;
+export const MANUAL_ODDS_MAX = 1000;
+
+/** Lee una cuota escrita a mano («2,5» o «2.5»). null = no vale. */
+export function parseOdds(text: string): number | null {
+  const t = text.trim().replace(',', '.');
+  if (!/^\d+(\.\d*)?$/.test(t)) return null;
+  const o = Math.round(Number(t) * 100) / 100;
+  return o >= MANUAL_ODDS_MIN && o <= MANUAL_ODDS_MAX ? o : null;
+}
+
+/** Opciones con cuotas a mano: se respetan tal cual; la probabilidad (para «Retirar») sale de ellas. */
+export function buildManualOptions(items: { id: string; label: string }[], odds: number[]): Option[] {
+  const ps = normalize(odds.map((o) => 1 / o));
+  return items.map((it, i) => ({ id: it.id, label: it.label, prob: ps[i], odds: odds[i] }));
+}
+
 /** Máximo que se puede apostar a una opción. null = sin límite (all-in permitido). */
 export function maxStakeFor(odds: number, betMax?: number | null) {
   let m: number | null = betMax ?? null;

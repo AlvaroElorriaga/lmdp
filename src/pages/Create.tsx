@@ -3,7 +3,7 @@ import { useApp } from '../data/store';
 import { Top, useAct, go, Toggle, Seg, Avatar, Name, AmountInput } from '../components/ui';
 import { createBet, createDuel, optionItems, historyProbs, balanceOf } from '../data/actions';
 import { IDEAS, type Idea } from '../content/ideas';
-import { buildOptions, fmtOdds } from '../lib/economy';
+import { buildOptions, fmtOdds, parseOdds, MANUAL_ODDS_MIN, MANUAL_ODDS_MAX } from '../lib/economy';
 import { DAY, HOUR, dayId, madridTime } from '../lib/time';
 
 type Kind = 'yesno' | 'people' | 'list';
@@ -39,6 +39,8 @@ export function CreateBet({ ideas }: { ideas?: boolean }) {
   const presets = useMemo(() => closePresets(Date.now()), []);
   const [closes, setCloses] = useState(presets[2][1]);
   const [ideaId, setIdeaId] = useState<string | null>(null);
+  const [oddsMode, setOddsMode] = useState<'app' | 'mano'>('app');
+  const [typed, setTyped] = useState<Record<string, string>>({});
 
   const cats = ['Todas', ...new Set(IDEAS.map((i) => i.cat))];
   const filtered = IDEAS.filter((i) => (cat === 'Todas' || i.cat === cat) && i.title.toLowerCase().includes(q.toLowerCase()));
@@ -46,6 +48,14 @@ export function CreateBet({ ideas }: { ideas?: boolean }) {
   const items = kind === 'yesno' ? optionItems('yesno', []) : kind === 'people' ? optionItems('people', s.users.map((u) => u.id).filter((u) => u !== about)) : list.split('\n').map((x) => x.trim()).filter(Boolean).map((label, i) => ({ id: `o${i}`, label }));
   const h = historyProbs(ideaId, items.map((i) => i.id));
   const preview = items.length >= 2 ? buildOptions(items, h.probs) : [];
+  // Solo el administrador puede poner las cuotas a mano; de partida salen las de la app.
+  const manual = !!s.me?.isAdmin && oddsMode === 'mano';
+  const oddsKey = (o: { id: string; label: string }) => `${o.id}:${o.label}`;
+  const manualRows = preview.map((o) => {
+    const text = typed[oddsKey(o)] ?? fmtOdds(o.odds);
+    return { ...o, text, value: parseOdds(text) };
+  });
+  const manualOk = manualRows.every((r) => r.value !== null);
 
   const useIdea = (i: Idea) => {
     setTitle(i.title);
@@ -110,13 +120,30 @@ export function CreateBet({ ideas }: { ideas?: boolean }) {
 
         {preview.length > 0 && (
           <div className="card col">
-            <div className="dim">Cuotas que pondrá la app{h.notes ? ' (con el historial)' : ' (sin historial: todas iguales)'}</div>
-            <div className="chips">{preview.map((o) => <span key={o.id} className="chip">{o.label} <b className="gold">{fmtOdds(o.odds)}</b></span>)}</div>
+            {s.me?.isAdmin && <Seg value={oddsMode} onChange={setOddsMode} options={[['app', 'Las pone la app'], ['mano', 'Las pongo yo']]} />}
+            {manual ? (
+              <>
+                <div className="dim">Lo que se cobra por cada moneda apostada: con cuota 2,50, apostar 100 paga 250.</div>
+                {manualRows.map((r) => (
+                  <label key={r.id} className="row">
+                    <span className="grow bold">{r.label}</span>
+                    <input inputMode="decimal" aria-label={`Cuota de ${r.label}`} value={r.text} style={{ width: 100, textAlign: 'right', ...(r.value === null ? { borderColor: 'var(--red)' } : {}) }}
+                      onFocus={(e) => e.target.select()} onChange={(e) => setTyped({ ...typed, [oddsKey(r)]: e.target.value })} />
+                  </label>
+                ))}
+                {!manualOk && <div className="dim red">Cada cuota tiene que ser un número entre {fmtOdds(MANUAL_ODDS_MIN)} y {MANUAL_ODDS_MAX}.</div>}
+              </>
+            ) : (
+              <>
+                <div className="dim">Cuotas que pondrá la app{h.notes ? ' (con el historial)' : ' (sin historial: todas iguales)'}</div>
+                <div className="chips">{preview.map((o) => <span key={o.id} className="chip">{o.label} <b className="gold">{fmtOdds(o.odds)}</b></span>)}</div>
+              </>
+            )}
           </div>
         )}
 
-        <button className="btn primary block" disabled={busy} onClick={() => run(async () => {
-          const id = await createBet({ title, items, closesAt: closes, aboutUid: about || null, secret, templateId: ideaId });
+        <button className="btn primary block" disabled={busy || (manual && !manualOk)} onClick={() => run(async () => {
+          const id = await createBet({ title, items, closesAt: closes, aboutUid: about || null, secret, templateId: ideaId, manualOdds: manual ? manualRows.map((r) => r.value!) : null });
           go(`#/apuesta/${id}`);
         }, 'Apuesta creada')}>Lanzar apuesta</button>
       </div>
