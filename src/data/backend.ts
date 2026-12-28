@@ -1,12 +1,12 @@
 import {
   collection, doc, onSnapshot, query, where, orderBy, limit as qlimit, setDoc, updateDoc, deleteDoc,
-  runTransaction, increment, arrayUnion, type DocumentData, type QueryConstraint,
+  runTransaction, increment, arrayUnion, documentId, getDocsFromServer, type DocumentData, type QueryConstraint,
 } from 'firebase/firestore';
 import { db, demoMode } from '../firebase';
 
 export type Doc = { id: string; [k: string]: any };
 export type Where = [string, '==' | '>=' | '<=' | '>' | '<', any];
-export type ListenOpts = { where?: Where[]; orderDesc?: string; limit?: number };
+export type ListenOpts = { where?: Where[]; orderDesc?: string; limit?: number; ids?: string[] };
 
 /** Valores especiales para update: sumar y añadir a lista. */
 export const inc = (n: number) => ({ __inc: n });
@@ -20,6 +20,8 @@ export interface Tx {
 
 export interface Backend {
   listen(col: string, cb: (docs: Doc[]) => void, opts?: ListenOpts): () => void;
+  /** Lee una vez, siempre del servidor (falla sin conexión). */
+  list(col: string, opts?: ListenOpts): Promise<Doc[]>;
   get(col: string, id: string): Promise<Doc | null>;
   set(col: string, id: string, data: any, merge?: boolean): Promise<void>;
   update(col: string, id: string, patch: any): Promise<void>;
@@ -50,14 +52,22 @@ function clean(data: any): any {
   return JSON.parse(JSON.stringify(data, (_k, v) => (v === undefined ? null : v)));
 }
 
+function fsQuery(col: string, opts?: ListenOpts) {
+  const cons: QueryConstraint[] = [];
+  if (opts?.ids) cons.push(where(documentId(), 'in', opts.ids));
+  for (const w of opts?.where ?? []) cons.push(where(w[0], w[1], w[2]));
+  if (opts?.orderDesc) cons.push(orderBy(opts.orderDesc, 'desc'));
+  if (opts?.limit) cons.push(qlimit(opts.limit));
+  return query(collection(db!, col), ...cons);
+}
+
 const fsBackend: Backend = {
+  async list(col, opts) {
+    const snap = await getDocsFromServer(fsQuery(col, opts));
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  },
   listen(col, cb, opts) {
-    const cons: QueryConstraint[] = [];
-    for (const w of opts?.where ?? []) cons.push(where(w[0], w[1], w[2]));
-    if (opts?.orderDesc) cons.push(orderBy(opts.orderDesc, 'desc'));
-    if (opts?.limit) cons.push(qlimit(opts.limit));
-    const q = query(collection(db!, col), ...cons);
-    return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), (err) => console.error('listen', col, err));
+    return onSnapshot(fsQuery(col, opts), (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), (err) => console.error('listen', col, err));
   },
   async get(col, id) {
     return this.tx(async (t) => t.get(col, id));
@@ -137,15 +147,18 @@ export function demoReset(seed: Mem) {
 }
 export function demoIsEmpty() { return Object.keys(mem).length === 0; }
 
+function demoQuery(col: string, opts?: ListenOpts): Doc[] {
+  let docs: Doc[] = Object.entries(mem[col] || {}).map(([id, d]) => ({ ...JSON.parse(JSON.stringify(d)), id }));
+  if (opts?.ids) docs = docs.filter((d) => opts.ids!.includes(d.id));
+  for (const w of opts?.where ?? []) docs = docs.filter((d) => match(d, w));
+  if (opts?.orderDesc) { const f = opts.orderDesc; docs.sort((a, b) => (b[f] ?? 0) - (a[f] ?? 0)); }
+  return opts?.limit ? docs.slice(0, opts.limit) : docs;
+}
+
 const demoBackend: Backend = {
+  async list(col, opts) { return demoQuery(col, opts); },
   listen(col, cb, opts) {
-    const run = () => {
-      let docs = Object.entries(mem[col] || {}).map(([id, d]) => ({ ...JSON.parse(JSON.stringify(d)), id }));
-      for (const w of opts?.where ?? []) docs = docs.filter((d) => match(d, w));
-      if (opts?.orderDesc) { const f = opts.orderDesc; docs.sort((a, b) => (b[f] ?? 0) - (a[f] ?? 0)); }
-      if (opts?.limit) docs = docs.slice(0, opts.limit);
-      cb(docs);
-    };
+    const run = () => cb(demoQuery(col, opts));
     listeners.add(run);
     run();
     return () => { listeners.delete(run); };

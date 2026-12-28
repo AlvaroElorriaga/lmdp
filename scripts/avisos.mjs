@@ -43,10 +43,18 @@ function buildOptions(items, probs) {
 }
 
 /* ---------- Avisos ---------- */
-const usersSnap = await db.collection('users').get();
-const users = Object.fromEntries(usersSnap.docs.map((d) => [d.id, d.data()]));
+// Este proceso corre cientos de veces al día: solo se lee lo imprescindible (la cuota gratis son 50.000 lecturas diarias).
+const users = {};
+async function loadUsers() {
+  if (Object.keys(users).length) return;
+  for (const d of (await db.collection('users').get()).docs) users[d.id] = d.data();
+}
+// Estado del propio proceso: qué avisos diarios se han mandado ya.
+const stateRef = db.collection('meta').doc('avisos');
+const state = (await stateRef.get()).data() || {};
 
 async function send(uids, cat, title, body, url = '') {
+  await loadUsers();
   const tokens = [];
   const owner = {};
   for (const u of uids) {
@@ -84,6 +92,7 @@ async function send(uids, cat, title, body, url = '') {
 }
 
 const out = await db.collection('outbox').get();
+if (out.size) await loadUsers();
 // GitHub a veces se retrasa horas. Para no soltar 30 avisos de golpe:
 //  - lo que ya no sirve (quedada, apuestas nuevas…) se tira si tiene más de 1 hora;
 //  - todo se tira si tiene más de 6 horas (salvo resultados y duelos, hasta 1 día);
@@ -117,33 +126,35 @@ for (const [u, list] of Object.entries(perUser)) {
   } catch (e) { console.error('Aviso fallido', e.message); }
 }
 
-await db.collection('meta').doc('avisos').set({ runAt: now }, { merge: true });
+await stateRef.set({ runAt: now }, { merge: true });
 
 /* ---------- ¿Me conoces? ---------- */
 // Mismo turno que en la app: usuarios por orden de alta y uno cada día.
 const today = dayId(now);
 const dayNumber = (day) => { const [y, m, d] = day.split('-').map(Number); return Math.floor(Date.UTC(y, m - 1, d) / DAY); };
-const order = Object.entries(users).sort((a, b) => (a[1].createdAt ?? 0) - (b[1].createdAt ?? 0) || a[0].localeCompare(b[0])).map(([id]) => id);
-const conocesAuthor = (day) => (order.length ? order[(dayNumber(day) + 3) % order.length] : null);
+const conocesAuthor = (day) => {
+  const order = Object.entries(users).sort((a, b) => (a[1].createdAt ?? 0) - (b[1].createdAt ?? 0) || a[0].localeCompare(b[0])).map(([id]) => id);
+  return order.length ? order[(dayNumber(day) + 3) % order.length] : null;
+};
 const nameOf = (u) => users[u]?.name || '¿?';
 try {
   const h = madrid(now).h;
   // A partir de las 19:00, recordar al de mañana que prepare sus preguntas (una vez).
   const tomorrow = dayId(madridTime(today, 12) + DAY);
-  const tAuthor = conocesAuthor(tomorrow);
-  if (tAuthor && h >= 19 && h < 23) {
-    const flag = db.collection('meta').doc(`conoces_aviso_${tomorrow}`);
-    if (!(await flag.get()).exists && !(await db.collection('conoces').doc(tomorrow).get()).exists) {
-      await flag.set({ at: now });
+  if (h >= 19 && h < 23 && state.conocesAviso !== tomorrow) {
+    await stateRef.set({ conocesAviso: tomorrow }, { merge: true });
+    await loadUsers();
+    const tAuthor = conocesAuthor(tomorrow);
+    if (tAuthor && !(await db.collection('conoces').doc(tomorrow).get()).exists) {
       console.log('Recordatorio ¿Me conoces? →', await send([tAuthor], 'conoces', '🤔 Mañana te toca', 'Prepara tus 5 preguntas de ¿Me conoces? antes de las 23:00', '#/juego/conoces'));
     }
   }
   // Desde las 9:00, avisar a los demás de que ya hay preguntas (una vez).
-  const round = await db.collection('conoces').doc(today).get();
-  if (round.exists && h >= 9) {
-    const flag = db.collection('meta').doc(`conoces_hoy_${today}`);
-    if (!(await flag.get()).exists) {
-      await flag.set({ at: now });
+  if (h >= 9 && state.conocesHoy !== today) {
+    const round = await db.collection('conoces').doc(today).get();
+    if (round.exists) {
+      await stateRef.set({ conocesHoy: today }, { merge: true });
+      await loadUsers();
       const author = round.data().uid;
       console.log('Aviso ¿Me conoces? →', await send(Object.keys(users).filter((u) => u !== author), 'conoces', '🤔 ¿Me conoces?', `¿Cuánto conoces a ${nameOf(author)}? Contesta sus 5 preguntas`, '#/juego/conoces'));
     }
@@ -154,14 +165,11 @@ try {
 // Desde las 9:00, avisar a los que jugaron ayer de que ya están los resultados (una vez).
 try {
   const yday = dayId(madridTime(today, 12) - DAY);
-  if (madrid(now).h >= 9) {
-    const flag = db.collection('meta').doc(`mentes_aviso_${yday}`);
-    if (!(await flag.get()).exists) {
-      await flag.set({ at: now });
-      const games = await db.collection('games').where('day', '==', yday).get();
-      const players = games.docs.map((d) => d.data()).filter((g) => g.game === 'mentes').map((g) => g.uid);
-      if (players.length > 1) console.log('Aviso Mentes conectadas →', await send(players, 'mentes', '🔗 Mentes conectadas', 'Ya se sabe con quién conectaste ayer', '#/juego/mentes'));
-    }
+  if (madrid(now).h >= 9 && state.mentes !== yday) {
+    await stateRef.set({ mentes: yday }, { merge: true });
+    const games = await db.collection('games').where('day', '==', yday).get();
+    const players = games.docs.map((d) => d.data()).filter((g) => g.game === 'mentes').map((g) => g.uid);
+    if (players.length > 1) console.log('Aviso Mentes conectadas →', await send(players, 'mentes', '🔗 Mentes conectadas', 'Ya se sabe con quién conectaste ayer', '#/juego/mentes'));
   }
 } catch (e) { console.error('Mentes conectadas', e.message); }
 
@@ -203,6 +211,7 @@ if (FD && now - (meta.lastRun || 0) > 55 * MIN) {
       }
     }
     await metaRef.set({ lastRun: now }, { merge: true });
+    if (created) await loadUsers();
     if (created) await send(Object.keys(users), 'porra', '⚽ Porra', `Ya está la jornada ${jornada}. Haz tu porra antes de que empiece.`, '#/porra');
     console.log('Liga: partidos nuevos', created);
   } catch (e) { console.error('Liga', e.message); }

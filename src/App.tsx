@@ -117,7 +117,7 @@ function Shell() {
     if (!s.me) return;
     const t = setTimeout(() => runLazyJobs(), 1500);
     return () => clearTimeout(t);
-  }, [s.me, s.today, s.week, s.matches.length, s.geoRounds.length, s.users.length, mentesToPay(s).length, s.holdings.filter((h) => h.qty > 0).length]);
+  }, [s.me, s.today, s.week, s.matches.length, s.geoRounds.length, s.users.length, mentesToPay(s).length, s.gamesReady, s.holdings.filter((h) => h.qty > 0).length]);
   if (!s.ready) return <div className="splash"><div className="logo">LMDP</div></div>;
   if (!s.uid) return <Login />;
   if (!s.me) return <Setup />;

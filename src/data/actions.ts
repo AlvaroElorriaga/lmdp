@@ -1579,7 +1579,7 @@ export async function adminClearTokens(uid: string) {
 async function announceWeekly() {
   const s = S();
   const prev = shiftWeek(s.week, -1);
-  if (s.meta[`semana_${prev}`]) return;
+  if (!s.gamesReady || s.meta[`semana_${prev}`]) return;
   const boards = weeklyBoards(s, prev).filter((b) => b.rows.length);
   if (!boards.length) return;
   const created = await backend.tx(async (t) => {
