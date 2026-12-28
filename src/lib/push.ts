@@ -9,6 +9,7 @@ export const NOTIF_CATS: [string, string][] = [
   ['resultados', 'Resultados y confirmaciones'],
   ['geo', 'Foto nueva de amigos'],
   ['conoces', '¿Me conoces? (te toca o ya hay preguntas)'],
+  ['mentes', 'Mentes conectadas (resultados de ayer)'],
   ['porra', 'Porra de la jornada'],
   ['tienda', 'Privilegios canjeados'],
 ];

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { StoreProvider, useApp } from './data/store';
 import { Toaster, useRoute, go, toast, useAct } from './components/ui';
-import { claimDaily, runLazyJobs } from './data/actions';
+import { claimDaily, mentesToPay, runLazyJobs } from './data/actions';
 import { backend } from './data/backend';
 import { demoMode } from './firebase';
 import { predsToPay, todo } from './lib/bets';
@@ -13,6 +13,7 @@ import { Porra } from './pages/Porra';
 import { RankingPage, Tienda, Muro, Perfil } from './pages/Ranking';
 import { Juegos, GeoGame, WorldGame, Trivia, Wordle, Predicciones } from './pages/Juegos';
 import { PalabraRara, MasOMenos, MeConoces } from './pages/JuegosNuevos';
+import { Mentes } from './pages/Mentes';
 import { Casino } from './pages/Casino';
 import { Ajustes, ProfileForm } from './pages/Ajustes';
 import { LivePage } from './pages/Directo';
@@ -86,6 +87,7 @@ function Router() {
       if (b === 'trivial') return <Trivia />;
       if (b === 'palabra') return <Wordle />;
       if (b === 'rara') return <PalabraRara />;
+      if (b === 'mentes') return <Mentes />;
       if (b === 'masomenos') return <MasOMenos />;
       if (b === 'conoces') return <MeConoces />;
       if (b === 'predicciones') return <Predicciones />;
@@ -115,7 +117,7 @@ function Shell() {
     if (!s.me) return;
     const t = setTimeout(() => runLazyJobs(), 1500);
     return () => clearTimeout(t);
-  }, [s.me, s.today, s.week, s.matches.length, s.geoRounds.length, s.users.length, s.holdings.filter((h) => h.qty > 0).length]);
+  }, [s.me, s.today, s.week, s.matches.length, s.geoRounds.length, s.users.length, mentesToPay(s).length, s.holdings.filter((h) => h.qty > 0).length]);
   if (!s.ready) return <div className="splash"><div className="logo">LMDP</div></div>;
   if (!s.uid) return <Login />;
   if (!s.me) return <Setup />;

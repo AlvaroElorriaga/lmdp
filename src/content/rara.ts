@@ -73,7 +73,7 @@ const stem = (w: string) => {
   return x.replace(/z$/, 'c');
 };
 /** Forma «suelta» de una palabra: sin artículos, en singular y todo junto. */
-const looseKey = (n: string) => {
+export const looseKey = (n: string) => {
   const all = n.split(' ');
   const kept = all.filter((w) => !STOP.has(w));
   return (kept.length ? kept : all).map(stem).join('');

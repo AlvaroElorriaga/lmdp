@@ -109,6 +109,15 @@ export function buildDemo() {
   put('games', `masomenos_${today}_ander`, { game: 'masomenos', day: today, uid: 'ander', score: 7, coins: 21, at: now - HOUR, season });
   put('games', `masomenos_${today}_iker`, { game: 'masomenos', day: today, uid: 'iker', score: 4, coins: 12, at: now - 2 * HOUR, season });
 
+  // Mentes conectadas: ayer jugaron seis (se reparte al abrir) y hoy, dos.
+  const mentes: Record<string, string[]> = {
+    alvaro: ['playa', 'croquetas', 'resaca', 'queso', 'araña'], jon: ['la playa', 'cocina', 'trabajo', 'piña', 'arañas'], mikel: ['calor', 'croqueta', 'trabajo', 'queso', 'oscuridad'],
+    unai: ['mosquitos', 'croquetas', 'trabajo', 'Italia', 'oscuridad'], asier: ['Playa', 'croquetas', 'sueño', 'keso', 'examen'], gorka: ['calor', 'bizcocho', 'resaca', 'queso', 'suegra'],
+  };
+  for (const [uid, as] of Object.entries(mentes)) put('games', `mentes_${yday}_${uid}`, { game: 'mentes', day: yday, uid, score: 0, coins: 0, paid: false, at: now - DAY, season,
+    detail: { answers: ['verano', 'abuela', 'lunes', 'pizza', 'miedo'].map((w, i) => ({ w, a: as[i] })) } });
+  for (const uid of ['jon', 'unai']) put('games', `mentes_${today}_${uid}`, { game: 'mentes', day: today, uid, score: 0, coins: 0, paid: false, at: now - HOUR, season, detail: { answers: [] } });
+
   // ¿Me conoces?: el protagonista de hoy, por turno (mismo cálculo que la app).
   const dn = (day: string) => { const [y, m, d] = day.split('-').map(Number); return Math.floor(Date.UTC(y, m - 1, d) / DAY); };
   const conAuthor = U[(dn(today) + 3) % U.length][0];

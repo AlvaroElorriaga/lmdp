@@ -8,7 +8,7 @@ export type Board = { id: string; em: string; name: string; unit: string; rows: 
  *  jugar cada día cuenta. */
 export function weeklyBoards(s: State, week: string): Board[] {
   const end = shiftWeek(week, 1);
-  const inWeek = s.games.filter((g) => g.day >= week && g.day < end);
+  const inWeek = s.games.filter((g) => g.day >= week && g.day < end && g.paid !== false); // paid false: aún sin resultado (Mentes conectadas)
   const sum = (game: string, val: (score: number) => number) => {
     const acc: Record<string, { value: number; days: number }> = {};
     for (const g of inWeek.filter((x) => x.game === game)) {
@@ -28,6 +28,7 @@ export function weeklyBoards(s: State, week: string): Board[] {
     { id: 'trivial', em: '🧠', name: 'Trivial', unit: 'aciertos', rows: sum('trivial', (x) => x) },
     { id: 'palabra', em: '🔤', name: 'Palabra del día', unit: 'puntos (6 si aciertas a la 1.ª, 1 a la 6.ª)', rows: sum('palabra', (x) => (x <= 6 ? 7 - x : 0)) },
     { id: 'rara', em: '🦄', name: 'Palabra rara', unit: 'puntos', rows: sum('rara', (x) => x) },
+    { id: 'mentes', em: '🔗', name: 'Mentes conectadas', unit: 'coincidencias (las de hoy se suman mañana)', rows: sum('mentes', (x) => x) },
     { id: 'masomenos', em: '⚖️', name: 'Más o menos', unit: 'aciertos seguidos', rows: sum('masomenos', (x) => x) },
     { id: 'conoces', em: '🤔', name: '¿Me conoces?', unit: 'aciertos', rows: sum('conoces', (x) => x) },
     { id: 'pred', em: '🔮', name: 'Predicciones', unit: 'monedas', rows: s.predAnswers.filter((x) => x.week === week).map((p) => ({ uid: p.uid, value: p.coins || 0, days: 1 })) },

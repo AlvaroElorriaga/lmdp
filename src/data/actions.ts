@@ -9,6 +9,7 @@ import { QUEDADA_TEMPLATES, CANCIONES, type OptSpec, type Template } from '../co
 import { SHOP, NAME_COLORS, type ShopItem } from '../content/tienda';
 import { PRED_BANK } from '../content/predicciones';
 import { matchesAny } from '../lib/norm';
+import { scoreMentes, type MentesAnswer } from '../content/mentes';
 import type { ConocesQ, ConocesRound } from '../types';
 import type { Bet, Match, Option, Purchase, Quedada, Stake, User, Wallet, GeoRound, PredWeek, WorldRound, LiveGame, MisionSlot, Holding } from '../types';
 import { impostorWords, MISIONES, MISION_COINS } from '../content/directo';
@@ -1194,6 +1195,48 @@ export async function settleRara(day: string) {
   if (done) await feedAdd(`🦄 ${joinNames(winners.map(nameById))} ganó la Palabra rara del ${Number(day.slice(8))} con ${best} puntos (+${ECO.raraWinner})`, 'juego');
 }
 
+/* Mentes conectadas: se contesta durante el día y se paga al siguiente, cuando ya no puede jugar nadie más. */
+const mentesId = (day: string, uid: string) => `mentes_${day}_${uid}`;
+
+export async function submitMentes(day: string, answers: MentesAnswer[]) {
+  const s = S();
+  const uid = me();
+  await backend.tx(async (t) => {
+    if (await t.get('games', mentesId(day, uid))) fail('Ya has jugado hoy');
+    if (dayId() !== day || (await t.get('meta', `mentes_${day}`))) fail('Ese día ya se ha cerrado');
+    t.set('games', mentesId(day, uid), { game: 'mentes', day, uid, score: 0, coins: 0, at: Date.now(), season: s.season, paid: false, detail: { answers } });
+  });
+}
+
+/** Días ya cerrados sin repartir. */
+export function mentesToPay(s: State) {
+  return [...new Set(s.games.filter((g) => g.game === 'mentes' && !g.paid && g.day < s.today).map((g) => g.day))].sort();
+}
+
+export async function settleMentes(day: string) {
+  const s = S();
+  if (day >= dayId()) return;
+  const paid = await backend.tx(async (t) => {
+    if (await t.get('meta', `mentes_${day}`)) return false;
+    // Se leen del servidor una a una: la copia del móvil puede no tener las últimas respuestas.
+    const plays: any[] = [];
+    for (const u of s.users) { const g = await t.get('games', mentesId(day, u.id)); if (g) plays.push(g); }
+    if (!plays.length) return false;
+    const { points } = scoreMentes(plays.map((g) => ({ uid: g.uid, answers: g.detail?.answers ?? [] })));
+    const ws = await readWallets(t, s.season, plays.map((g) => g.uid));
+    t.set('meta', `mentes_${day}`, { at: Date.now() });
+    for (const g of plays) {
+      let c = points[g.uid] * ECO.mentesHit;
+      if (c && isLast(s, g.uid)) c += Math.round(c * ECO.rescue);
+      t.update('games', mentesId(day, g.uid), { score: points[g.uid], coins: c, paid: true });
+      credit(t, s.season, ws, g.uid, c);
+    }
+    return true;
+  });
+  // Se espera a que llegue el cambio, para que la clasificación semanal ya lo tenga.
+  for (let i = 0; paid && i < 20 && mentesToPay(S()).includes(day); i++) await new Promise((r) => setTimeout(r, 150));
+}
+
 /* ¿Me conoces?: cada día le toca a uno, por turno. Prepara sus 5 preguntas antes de las 23:00 del día anterior. */
 export function conocesAuthorFor(s: State, day: string) {
   const order = [...s.users].sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0) || a.id.localeCompare(b.id));
@@ -1557,6 +1600,7 @@ export async function runLazyJobs() {
   try {
     const jobs: (() => Promise<any>)[] = [
       () => recordSeason(),
+      ...mentesToPay(s).map((d) => () => settleMentes(d)), // antes de anunciar la semana: el domingo cuenta
       () => announceWeekly(),
       () => refundStocks(),
       () => ensurePredWeek(),

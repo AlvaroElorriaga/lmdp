@@ -2,8 +2,9 @@
  * Proceso automático de LMDP (lo ejecuta GitHub cada 5 minutos, gratis):
  *  1. Manda al móvil los avisos que deja la app en la colección «outbox».
  *  2. ¿Me conoces?: recuerda al protagonista de mañana que prepare sus preguntas y avisa a los demás cuando las hay.
- *  3. Si hay clave de football-data.org, carga los partidos de Liga y sus resultados (cada hora).
- *  4. Si hay clave de the-odds-api.com, pone las probabilidades de las casas reales (cada 12 horas).
+ *  3. Mentes conectadas: avisa a los que jugaron ayer de que ya hay resultados.
+ *  4. Si hay clave de football-data.org, carga los partidos de Liga y sus resultados (cada hora).
+ *  5. Si hay clave de the-odds-api.com, pone las probabilidades de las casas reales (cada 12 horas).
  */
 import { initializeApp, cert } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
@@ -148,6 +149,21 @@ try {
     }
   }
 } catch (e) { console.error('¿Me conoces?', e.message); }
+
+/* ---------- Mentes conectadas ---------- */
+// Desde las 9:00, avisar a los que jugaron ayer de que ya están los resultados (una vez).
+try {
+  const yday = dayId(madridTime(today, 12) - DAY);
+  if (madrid(now).h >= 9) {
+    const flag = db.collection('meta').doc(`mentes_aviso_${yday}`);
+    if (!(await flag.get()).exists) {
+      await flag.set({ at: now });
+      const games = await db.collection('games').where('day', '==', yday).get();
+      const players = games.docs.map((d) => d.data()).filter((g) => g.game === 'mentes').map((g) => g.uid);
+      if (players.length > 1) console.log('Aviso Mentes conectadas →', await send(players, 'mentes', '🔗 Mentes conectadas', 'Ya se sabe con quién conectaste ayer', '#/juego/mentes'));
+    }
+  }
+} catch (e) { console.error('Mentes conectadas', e.message); }
 
 /* ---------- Liga (football-data.org) ---------- */
 const metaRef = db.collection('meta').doc('liga');

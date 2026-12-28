@@ -39,6 +39,7 @@ export function Juegos() {
     ['trivial', '🧠', 'Trivial', g('trivial') ? `${g('trivial')!.score}/10 hoy` : '10 preguntas', !g('trivial')],
     ['palabra', '🔤', 'Palabra del día', g('palabra') ? (g('palabra')!.score <= 6 ? `En ${g('palabra')!.score}` : 'Fallada') : '6 intentos', !g('palabra')],
     ['rara', '🦄', 'Palabra rara', g('rara') ? `${g('rara')!.score} puntos hoy` : '7 temas', !g('rara')],
+    ['mentes', '🔗', 'Mentes conectadas', g('mentes') ? 'Mañana se sabe' : '5 palabras, un minuto', !g('mentes')],
     ['masomenos', '⚖️', 'Más o menos', g('masomenos') ? `${g('masomenos')!.score} seguidos hoy` : '¿Cuál tiene más?', !g('masomenos')],
     ['conoces', '🤔', '¿Me conoces?', conSub, (myTurnTomorrow && !preparedTomorrow) || (!!conToday && conToday.uid !== s.uid && !g('conoces'))],
     ['predicciones', '🔮', 'Predicciones', predDone ? 'Hechas esta semana' : pw && s.now < predDeadline(pw.week) ? 'Hasta el martes' : 'Cerradas', !predDone && !!pw && s.now < predDeadline(pw.week)],

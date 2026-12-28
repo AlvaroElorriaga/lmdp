@@ -144,7 +144,7 @@ export type GeoRound = {
 
 export type GeoGuess = { id: string; round: string; uid: string; lat: number; lng: number; date: string; dist: number; days: number; score: number; at: number };
 
-export type GameResult = { id: string; game: string; day: string; uid: string; score: number; coins: number; at: number; detail?: any };
+export type GameResult = { id: string; game: string; day: string; uid: string; score: number; coins: number; at: number; detail?: any; paid?: boolean };
 
 /** ¿Me conoces?: una pregunta del protagonista. answer: texto de la opción buena, «MM-DD», número, «HH:MM» o uid. */
 export type ConocesQ = { q: string; type: 'opciones' | 'fecha' | 'numero' | 'hora' | 'amigo' | 'texto'; options?: string[]; answer: string | number; accepted?: string[] };
