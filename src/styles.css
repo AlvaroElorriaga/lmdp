@@ -158,6 +158,8 @@ h3 { font-size: 16px; }
 .pk { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .pk button { padding: 9px 0; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); font-weight: 700; }
 .pk button.on { background: rgba(245,197,66,.16); border-color: var(--gold); color: var(--gold); }
+/* Botón de guardar la porra: fijo encima de las pestañas */
+.savebar { position: sticky; bottom: calc(70px + var(--safe-b)); z-index: 15; box-shadow: 0 6px 24px rgba(0,0,0,.6); border-radius: 14px; background: var(--bg); }
 .score { width: 52px; text-align: center; padding: 8px 4px; }
 .tag-secret { color: var(--purple); }
 .maptip { background: #0b0d10; color: #fff; border: 0; border-radius: 6px; font-weight: 700; font-size: 12px; padding: 2px 6px; box-shadow: none; }

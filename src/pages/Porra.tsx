@@ -4,24 +4,31 @@ import { Top, useAct, Seg, Sheet, go, Person, Name } from '../components/ui';
 import { pickMatch, proposeScore, addMatch } from '../data/actions';
 import { fmtDate, fmtTime } from '../lib/time';
 import { ECO, fmtOdds } from '../lib/economy';
-import type { Match } from '../types';
+import { draftOf, draftProblem, isDirty, type Draft } from '../lib/porra';
+import type { Match, Pick } from '../types';
 
-function MatchCard({ m }: { m: Match }) {
+const num = (t: string) => (t === '' ? null : +t);
+const saveDraft = (m: Match, d: Draft) => pickMatch(m, d.p!, num(d.hg), num(d.ag));
+const resultOf = (m: Match) => (m.result ? (m.result.hg > m.result.ag ? '1' : m.result.hg < m.result.ag ? '2' : 'X') : null);
+
+function MatchCard({ m, draft, onDraft }: { m: Match; draft?: Draft; onDraft?: (d: Draft | null) => void }) {
   const s = useApp();
   const { busy, run } = useAct();
   const mine = s.picks.find((p) => p.matchId === m.id && p.uid === s.uid);
-  const [p, setP] = useState<'1' | 'X' | '2' | null>(mine?.pick ?? null);
-  const [hg, setHg] = useState<string>(mine?.hg != null ? String(mine.hg) : '');
-  const [ag, setAg] = useState<string>(mine?.ag != null ? String(mine.ag) : '');
+  const d = draft ?? draftOf(mine);
+  const { p, hg, ag } = d;
+  const set = (x: Partial<Draft>) => onDraft?.({ ...d, ...x });
+  const dirty = isDirty(d, mine);
+  const problem = dirty ? draftProblem(d) : null;
   const [rh, setRh] = useState('');
   const [ra, setRa] = useState('');
   const started = s.now >= m.kickoff;
   const bet = s.bets.find((b) => b.id === `m_${m.id}`);
   const picks = s.picks.filter((x) => x.matchId === m.id);
-  const res = m.result ? (m.result.hg > m.result.ag ? '1' : m.result.hg < m.result.ag ? '2' : 'X') : null;
+  const res = resultOf(m);
   return (
     <div className="card col">
-      <div className="row dim"><span>{fmtDate(m.kickoff)} · {fmtTime(m.kickoff)}</span><span className="grow" />{started && !m.result && <span className="chip live">En juego o sin resultado</span>}</div>
+      <div className="row dim"><span>{fmtDate(m.kickoff)} · {fmtTime(m.kickoff)}</span><span className="grow" />{started && !m.result && <span className="chip live">En juego o sin resultado</span>}{!started && (dirty ? <span className="chip on">Sin guardar</span> : mine ? <span className="chip ok">✓ Guardado</span> : null)}</div>
       <div className="match">
         <div className="bold">{m.home}</div>
         <div className="bold big" style={{ fontSize: 22 }}>{m.result ? `${m.result.hg} - ${m.result.ag}` : 'vs'}</div>
@@ -32,17 +39,18 @@ function MatchCard({ m }: { m: Match }) {
           <div className="pk">
             {(['1', 'X', '2'] as const).map((k) => {
               const o = bet?.options.find((x) => x.id === k);
-              return <button key={k} className={p === k ? 'on' : ''} onClick={() => setP(k)}>{k}{o && <div className="tiny muted">{fmtOdds(o.odds)}</div>}</button>;
+              return <button key={k} className={p === k ? 'on' : ''} onClick={() => set({ p: k })}>{k}{o && <div className="tiny muted">{fmtOdds(o.odds)}</div>}</button>;
             })}
           </div>
           <div className="row">
             <span className="dim grow">Resultado exacto (opcional)</span>
-            <input className="score" inputMode="numeric" value={hg} onChange={(e) => setHg(e.target.value.replace(/\D/g, ''))} placeholder="-" />
+            <input className="score" inputMode="numeric" value={hg} onChange={(e) => set({ hg: e.target.value.replace(/\D/g, '') })} placeholder="-" />
             <span>-</span>
-            <input className="score" inputMode="numeric" value={ag} onChange={(e) => setAg(e.target.value.replace(/\D/g, ''))} placeholder="-" />
+            <input className="score" inputMode="numeric" value={ag} onChange={(e) => set({ ag: e.target.value.replace(/\D/g, '') })} placeholder="-" />
           </div>
+          {problem && <div className="dim red">{problem}</div>}
           <div className="row">
-            <button className="btn primary small grow" disabled={!p || busy} onClick={() => run(() => pickMatch(m, p!, hg === '' ? null : +hg, ag === '' ? null : +ag), 'Guardado')}>{mine ? 'Cambiar porra' : 'Guardar porra'}</button>
+            <button className="btn small grow" disabled={!dirty || !!problem || busy} onClick={() => run(async () => { await saveDraft(m, d); onDraft?.(null); }, 'Guardado')}>{mine ? 'Cambiar solo este' : 'Guardar solo este'}</button>
             {bet && <button className="btn small" onClick={() => go(`#/apuesta/${bet.id}`)}>Apostar monedas</button>}
           </div>
         </>
@@ -71,11 +79,38 @@ function MatchCard({ m }: { m: Match }) {
   );
 }
 
+/** Resumen de lo que tengo guardado en unos partidos. */
+function MyPicks({ title, matches, picks }: { title: string; matches: Match[]; picks: Record<string, Pick> }) {
+  const s = useApp();
+  if (!matches.length) return null;
+  return (
+    <>
+      <div className="sec"><h2>{title}</h2><span className="dim">{matches.filter((m) => picks[m.id]).length} de {matches.length} hechos</span></div>
+      <div className="card list">
+        {matches.map((m) => {
+          const x = picks[m.id];
+          const res = resultOf(m);
+          return (
+            <div key={m.id} className="li row">
+              <div className="grow">
+                <div className="bold">{m.home} - {m.away}</div>
+                <div className="dim">{m.result ? `Acabó ${m.result.hg}-${m.result.ag}` : `${fmtDate(m.kickoff)} · ${fmtTime(m.kickoff)}`}{x && m.paid ? ` · ${x.points ? `+${x.points} pt · +${x.coins} monedas` : '0 puntos'}` : ''}</div>
+              </div>
+              {x ? <span className={`chip ${res ? (x.pick === res ? 'ok' : 'live') : 'on'}`}><b>{x.pick}</b>{x.hg != null && x.ag != null ? ` · ${x.hg}-${x.ag}` : ''}</span> : <span className="dim">{s.now >= m.kickoff ? 'No la hiciste' : 'Sin hacer'}</span>}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 export function Porra() {
   const s = useApp();
   const { busy, run } = useAct();
-  const [tab, setTab] = useState<'next' | 'past' | 'table'>('next');
+  const [tab, setTab] = useState<'next' | 'mine' | 'past' | 'table'>('next');
   const [add, setAdd] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [f, setF] = useState({ home: '', away: '', date: '', jornada: '' });
   // Solo la jornada en curso (la del primer partido sin resultado); los añadidos a mano siempre.
   const lig = s.matches.filter((m) => !m.result && m.source === 'football-data');
@@ -83,6 +118,22 @@ export function Porra() {
   const curJ = firstOpen?.jornada;
   const next = s.matches.filter((m) => (m.source === 'football-data' ? curJ != null && m.jornada === curJ : !m.result || !m.paid));
   const past = s.matches.filter((m) => m.result).reverse();
+  const myPicks = Object.fromEntries(s.picks.filter((p) => p.uid === s.uid).map((p) => [p.matchId, p]));
+  const setDraft = (id: string, d: Draft | null) => setDrafts((all) => { const n = { ...all }; if (d) n[id] = d; else delete n[id]; return n; });
+  // Lo marcado y aún sin guardar, en partidos que no han empezado.
+  const unsaved = next.filter((m) => s.now < m.kickoff && drafts[m.id] && isDirty(drafts[m.id], myPicks[m.id]));
+  const ready = unsaved.filter((m) => !draftProblem(drafts[m.id]));
+  const nMatches = (n: number) => `${n} ${n === 1 ? 'partido' : 'partidos'}`;
+  const saveAll = async () => {
+    const rs = await Promise.allSettled(ready.map((m) => saveDraft(m, drafts[m.id])));
+    const ok = ready.filter((_, i) => rs[i].status === 'fulfilled');
+    setDrafts((all) => { const n = { ...all }; for (const m of ok) if (n[m.id] === drafts[m.id]) delete n[m.id]; return n; });
+    const bad = rs.find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined;
+    if (bad) throw bad.reason;
+    return ok.length;
+  };
+  const nextIds = new Set(next.map((m) => m.id));
+  const others = s.matches.filter((m) => myPicks[m.id] && !nextIds.has(m.id)).reverse();
   const table = s.users.map((u) => {
     const ps = s.picks.filter((p) => p.uid === u.id);
     return { uid: u.id, pts: ps.reduce((a, p) => a + (p.points || 0), 0), exact: ps.filter((p) => p.points === 3).length, coins: ps.reduce((a, p) => a + (p.coins || 0), 0) };
@@ -91,14 +142,29 @@ export function Porra() {
     <>
       <Top title="Porra" />
       <div className="page">
-        <Seg value={tab} onChange={setTab} options={[['next', 'Jornada'], ['past', 'Jugados'], ['table', 'Clasificación']]} />
+        <Seg value={tab} onChange={setTab} options={[['next', 'Jornada'], ['mine', 'Mi porra'], ['past', 'Jugados'], ['table', 'Tabla']]} />
         {tab === 'next' && (
           <>
             <div className="dim">1X2 bien: 1 punto y {ECO.porraCoins1x2} monedas. Resultado exacto: 3 puntos y {ECO.porraCoinsExact}. Se cierra al empezar cada partido.</div>
             {curJ != null && <div className="bold">Jornada {curJ}</div>}
             {next.length === 0 && <div className="empty">Todavía no hay partidos cargados. Llegan solos cada semana; también se pueden añadir a mano.</div>}
-            {next.map((m) => <MatchCard key={m.id} m={m} />)}
+            {next.map((m) => <MatchCard key={m.id} m={m} draft={drafts[m.id]} onDraft={(d) => setDraft(m.id, d)} />)}
             <button className="btn ghost small" onClick={() => setAdd(true)}>+ Añadir partido a mano</button>
+            {unsaved.length > 0 && (
+              <div className="savebar">
+                <button className="btn primary block" disabled={busy || !ready.length} onClick={() => run(saveAll, (n) => `Porra guardada: ${nMatches(n)}`)}>
+                  {ready.length ? `Guardar ${nMatches(ready.length)}` : 'Revisa lo que has marcado'}{ready.length > 0 && ready.length < unsaved.length ? ` (${unsaved.length - ready.length} por revisar)` : ''}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+        {tab === 'mine' && (
+          <>
+            {unsaved.length > 0 && <div className="notice">Tienes {nMatches(unsaved.length)} sin guardar. <a onClick={() => setTab('next')}>Ir a guardar</a></div>}
+            <MyPicks title={curJ != null ? `Jornada ${curJ}` : 'Próximos partidos'} matches={next} picks={myPicks} />
+            <MyPicks title="Otros partidos" matches={others} picks={myPicks} />
+            {!next.length && !others.length && <div className="empty">Aún no has hecho ninguna porra.</div>}
           </>
         )}
         {tab === 'past' && (past.length ? past.map((m) => <MatchCard key={m.id} m={m} />) : <div className="empty">Sin partidos jugados aún.</div>)}

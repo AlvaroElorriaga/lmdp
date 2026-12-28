@@ -109,7 +109,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const quedadas = useCol<Quedada>('quedadas', on, { where: [['day', '>=', weekAgo]] });
   const matchesSince = useMemo(() => Date.now() - 20 * DAY, [today]);
   const matches = useCol<Match>('matches', on, { where: [['kickoff', '>=', matchesSince]] });
-  const picks = useCol<Pick>('picks', on, { where: [['season', '==', season]] });
+  const picks = useCol<Pick>('picks', on, { where: [['season', '>=', season]] }); // >=: la jornada puede caer ya en el mes que viene
   const purchases = useCol<Purchase>('purchases', on);
   const feed = useCol<FeedItem>('feed', on, { orderDesc: 'at', limit: 60 });
   const geoRounds = useCol<GeoRound>('geo', on, { where: [['day', '>=', twoWeeksAgo]] });
