@@ -136,7 +136,6 @@ h3 { font-size: 16px; }
 .pcard.r { color: #c62828; }
 .pcard.back { background: repeating-linear-gradient(45deg, #2b4a7a, #2b4a7a 5px, #22406b 5px, #22406b 10px); }
 .wheel { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto; font-size: 40px; font-weight: 800; border: 6px solid var(--gold); }
-.spark { display: block; }
 .kpi { display: flex; flex-direction: column; gap: 2px; }
 .kpi b { font-size: 20px; font-variant-numeric: tabular-nums; }
 .tut { min-height: 220px; display: flex; flex-direction: column; justify-content: center; gap: 10px; text-align: center; }

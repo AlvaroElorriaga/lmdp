@@ -26,13 +26,7 @@ export function buildDemo() {
   for (const [id] of U) put('wallets', `${prev}_${id}`, { uid: id, season: prev, balance: prevBal[id] });
   put('seasons', prev, { champion: 'mikel', ranking: Object.entries(prevBal).sort((a, b) => b[1] - a[1]).map(([uid, balance]) => ({ uid, balance })), at: now - 10 * DAY });
 
-  // Acciones
-  const weeks = [5, 4, 3, 2, 1, 0].map((k) => weekId(now - k * 7 * DAY));
-  const curves: Record<string, number[]> = {
-    alvaro: [100, 104, 101, 110, 116, 121], jon: [100, 96, 108, 112, 109, 118], mikel: [100, 110, 118, 125, 131, 140], ander: [100, 98, 94, 97, 92, 95],
-    iker: [100, 103, 99, 104, 107, 103], unai: [100, 92, 88, 85, 90, 86], asier: [100, 105, 111, 108, 115, 112], gorka: [100, 90, 82, 76, 70, 64],
-  };
-  for (const [id] of U) put('stocks', id, { price: curves[id][5], week, history: weeks.map((w, i) => ({ week: w, price: curves[id][i] })), lastChange: curves[id][5] - curves[id][4] });
+  // Acciones de antes de quitarlas: al abrir, se devuelve lo pagado
   put('holdings', `${season}_alvaro_mikel`, { season, uid: 'alvaro', target: 'mikel', qty: 3, cost: 375 });
 
   // Apuestas

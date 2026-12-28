@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../data/store';
 import { Top, useAct, Toggle, Seg, Coins, Avatar, go } from '../components/ui';
-import { adminAdjust, adminSaveConfig, adminSetAdmin, adminDelivered, balanceOf, nameById, ranking, inPlayOf, priceOf, adminRemoveHolding, adminRemoveStake, stuckStakes, repairStake, repairAllStakes, staleQuedadas, adminEndQuedada, adminClearTokens } from '../data/actions';
+import { adminAdjust, adminSaveConfig, adminSetAdmin, adminDelivered, balanceOf, nameById, ranking, inPlayOf, adminRemoveStake, stuckStakes, repairStake, repairAllStakes, staleQuedadas, adminEndQuedada, adminClearTokens } from '../data/actions';
 import { ECO, ECO_DEFAULTS, ECO_FIELDS, FEATURES, FEATURE_LABELS, fmtCoins, type FeatureKey } from '../lib/economy';
 import { SHOP } from '../content/tienda';
 import { phase } from '../lib/bets';
@@ -36,11 +36,11 @@ function Dinero() {
   const rk = ranking(s);
   return (
     <>
-      <div className="dim">Toca a alguien para darle, quitarle o fijarle monedas, o para quitarle apuestas en juego y acciones.</div>
+      <div className="dim">Toca a alguien para darle, quitarle o fijarle monedas, o para quitarle apuestas en juego.</div>
       <div className="card list">
         {rk.map((r) => (
           <button key={r.uid} className={`li tap ${sel === r.uid ? 'on' : ''}`} style={{ width: '100%', textAlign: 'left' }} onClick={() => setSel(sel === r.uid ? null : r.uid)}>
-            <div className="row"><Avatar u={s.userMap[r.uid]} size="sm" /><div className="grow"><div className="bold">{nameById(r.uid)}</div><div className="dim">En juego {fmtCoins(r.inPlay)} · acciones {fmtCoins(r.stocks)}</div></div><Coins n={r.balance} /></div>
+            <div className="row"><Avatar u={s.userMap[r.uid]} size="sm" /><div className="grow"><div className="bold">{nameById(r.uid)}</div><div className="dim">En juego {fmtCoins(r.inPlay)}</div></div><Coins n={r.balance} /></div>
           </button>
         ))}
       </div>
@@ -63,7 +63,6 @@ function Extras({ uid }: { uid: string }) {
   const s = useApp();
   const { busy, run } = useAct();
   const plays = inPlayOf(s, uid);
-  const holds = s.holdings.filter((h) => h.uid === uid && h.qty > 0 && h.season === s.season);
   const name = nameById(uid);
   return (
     <>
@@ -78,22 +77,6 @@ function Extras({ uid }: { uid: string }) {
           </div>
         </div>
       ))}
-
-      <div className="sec"><h2>📈 Acciones de {name}</h2><span className="dim">{holds.length}</span></div>
-      {holds.length === 0 && <div className="empty">No tiene acciones.</div>}
-      {holds.map((h) => {
-        const value = h.qty * priceOf(s, h.target);
-        return (
-          <div key={h.id} className="card col" style={{ gap: 6 }}>
-            <div className="row"><div className="grow"><div className="bold">{h.qty} de {nameById(h.target)}</div><div className="dim">Pagó {fmtCoins(Math.round(h.cost || 0))} · valen {fmtCoins(value)}</div></div></div>
-            <div className="row wrap">
-              <button className="btn small" disabled={busy} onClick={() => confirm(`¿Quitarle las acciones y pagarle lo que valen hoy (${value})?`) && run(() => adminRemoveHolding(h.id, 'value'), (m) => m)}>Pagar lo que valen</button>
-              <button className="btn small" disabled={busy} onClick={() => confirm(`¿Quitarle las acciones y devolverle lo que pagó (${Math.round(h.cost || 0)})?`) && run(() => adminRemoveHolding(h.id, 'cost'), (m) => m)}>Devolver lo que pagó</button>
-              <button className="btn small red" disabled={busy} onClick={() => confirm(`¿Quitarle las acciones SIN devolverle nada?`) && run(() => adminRemoveHolding(h.id, 'none'), (m) => m)}>Quitar sin devolver</button>
-            </div>
-          </div>
-        );
-      })}
     </>
   );
 }

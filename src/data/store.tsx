@@ -5,7 +5,7 @@ import { auth, demoMode } from '../firebase';
 import { backend, type Doc } from './backend';
 import { dayId, prevSeasonId, seasonId, weekId, DAY } from '../lib/time';
 import { applyConfig } from '../lib/economy';
-import type { Bet, ConocesRound, FeedItem, GameResult, GeoGuess, GeoRound, WorldRound, LiveGame, Holding, Match, Pick, PredAnswer, PredWeek, Purchase, Quedada, Stake, Stock, StockTrade, User, Wallet } from '../types';
+import type { Bet, ConocesRound, FeedItem, GameResult, GeoGuess, GeoRound, WorldRound, LiveGame, Holding, Match, Pick, PredAnswer, PredWeek, Purchase, Quedada, Stake, User, Wallet } from '../types';
 import { buildDemo } from './demo';
 import { demoIsEmpty, demoReset } from './backend';
 
@@ -37,9 +37,7 @@ export type State = {
   predWeeks: PredWeek[];
   predAnswers: PredAnswer[];
   votes: ShopVote[];
-  stocks: Stock[];
   holdings: Holding[];
-  trades: StockTrade[];
   seasons: Doc[];
   meta: Record<string, Doc>;
   history: Record<string, Doc>;
@@ -123,9 +121,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const predWeeks = useCol<PredWeek>('preds', on, { where: [['week', '>=', twoWeeksAgo]] });
   const predAnswers = useCol<PredAnswer>('predAnswers', on, { where: [['week', '>=', twoWeeksAgo]] });
   const votes = useCol<ShopVote>('votes', on, { where: [['vote', '==', VOTE_ID]] });
-  const stocks = useCol<Stock>('stocks', on);
   const holdings = useCol<Holding>('holdings', on, { where: [['season', '>=', prevSeason]] });
-  const trades = useCol<StockTrade>('trades', on, { where: [['season', '>=', prevSeason]] });
   const seasons = useCol<Doc>('seasons', on);
   const metaDocs = useCol<Doc>('meta', on);
   const historyDocs = useCol<Doc>('history', on);
@@ -152,9 +148,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       bets: [...betsCur, ...betsPrev].sort((a, b) => b.createdAt - a.createdAt),
       stakes: [...stakesCur, ...stakesPrev],
       quedadas, matches: [...matches].sort((a, b) => a.kickoff - b.kickoff), picks, purchases,
-      feed, geoRounds, worldRounds, live: [...liveGames].sort((a, b) => b.createdAt - a.createdAt), geoGuesses, games, conoces, predWeeks, predAnswers, votes, stocks, holdings, trades, seasons, meta, history,
+      feed, geoRounds, worldRounds, live: [...liveGames].sort((a, b) => b.createdAt - a.createdAt), geoGuesses, games, conoces, predWeeks, predAnswers, votes, holdings, seasons, meta, history,
     };
-  }, [authReady, uid, users, season, today, week, now, wallets, prevWallets, betsCur, betsPrev, stakesCur, stakesPrev, quedadas, matches, picks, purchases, feed, geoRounds, worldRounds, liveGames, geoGuesses, games, conoces, predWeeks, predAnswers, votes, stocks, holdings, trades, seasons, metaDocs, historyDocs]);
+  }, [authReady, uid, users, season, today, week, now, wallets, prevWallets, betsCur, betsPrev, stakesCur, stakesPrev, quedadas, matches, picks, purchases, feed, geoRounds, worldRounds, liveGames, geoGuesses, games, conoces, predWeeks, predAnswers, votes, holdings, seasons, metaDocs, historyDocs]);
   ref.current = state;
   live.s = state;
 

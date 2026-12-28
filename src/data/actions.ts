@@ -10,7 +10,7 @@ import { SHOP, NAME_COLORS, type ShopItem } from '../content/tienda';
 import { PRED_BANK } from '../content/predicciones';
 import { matchesAny } from '../lib/norm';
 import type { ConocesQ, ConocesRound } from '../types';
-import type { Bet, Match, Option, Purchase, Quedada, Stake, User, Wallet, GeoRound, PredWeek, Stock, WorldRound, LiveGame, MisionSlot, Holding } from '../types';
+import type { Bet, Match, Option, Purchase, Quedada, Stake, User, Wallet, GeoRound, PredWeek, WorldRound, LiveGame, MisionSlot, Holding } from '../types';
 import { impostorWords, MISIONES, MISION_COINS } from '../content/directo';
 import { demoMode } from '../firebase';
 import { findWorldPhoto } from '../lib/world';
@@ -44,22 +44,16 @@ export function walletOf(s: State, uid: string): Wallet | undefined {
 export function balanceOf(s: State, uid: string) {
   return walletOf(s, uid)?.balance ?? ECO.startBalance;
 }
-export function priceOf(s: State, uid: string) {
-  return s.stocks.find((x) => x.id === uid)?.price ?? ECO.stockStart;
-}
-export function portfolioOf(s: State, uid: string) {
-  return portfolioIn(s, uid, s.season);
-}
-export function portfolioIn(s: State, uid: string, season: string) {
-  return s.holdings.filter((h) => h.uid === uid && h.qty > 0 && h.season === season).reduce((a, h) => a + h.qty * priceOf(s, h.target), 0);
+/** Lo que pagó por las acciones que aún no se le han devuelto (la sección se quitó en la act. 24). */
+function pendingRefund(s: State, uid: string, season: string) {
+  return s.holdings.filter((h) => h.uid === uid && h.qty > 0 && h.season === season).reduce((a, h) => a + Math.round(h.cost || 0), 0);
 }
 export function ranking(s: State) {
   return s.users
     .map((u) => {
       const balance = balanceOf(s, u.id);
-      const stocks = portfolioOf(s, u.id);
       const inPlay = s.stakes.filter((x) => x.uid === u.id && !x.settled && x.season === s.season).reduce((a, x) => a + x.amount, 0);
-      return { uid: u.id, balance, stocks, inPlay, total: balance + stocks + inPlay };
+      return { uid: u.id, balance, inPlay, total: balance + inPlay + pendingRefund(s, u.id, s.season) };
     })
     .sort((a, b) => b.total - a.total);
 }
@@ -1355,79 +1349,27 @@ export async function casinoPay(amount: number) {
   });
 }
 
-/* ---------------- Acciones ---------------- */
+/* ---------------- Acciones (retiradas) ---------------- */
 
-export async function ensureStocks() {
+/** Devuelve lo que pagó cada uno por las acciones que le quedaban este mes. La transacción
+ *  relee cada cartera, así que nadie cobra dos veces aunque varios abran la app a la vez. */
+export async function refundStocks() {
   const s = S();
-  for (const u of s.users) {
-    if (s.stocks.some((x) => x.id === u.id)) continue;
-    await backend.tx(async (t) => {
-      if (await t.get('stocks', u.id)) return;
-      t.set('stocks', u.id, { price: ECO.stockStart, history: [{ week: s.week, price: ECO.stockStart }], week: s.week });
+  const back: Record<string, number> = {};
+  for (const h0 of s.holdings.filter((h) => h.qty > 0 && h.season === s.season)) {
+    const paid = await backend.tx(async (t) => {
+      const h = (await t.get('holdings', h0.id)) as Holding | null;
+      if (!h || !h.qty) return 0;
+      const amount = Math.round(h.cost || 0);
+      const ws = await readWallets(t, h.season, [h.uid]);
+      t.update('holdings', h0.id, { qty: 0, cost: 0 });
+      credit(t, h.season, ws, h.uid, amount);
+      return amount;
     });
+    if (paid) back[h0.uid] = (back[h0.uid] || 0) + paid;
   }
-}
-
-export function weekActivity(s: State, uid: string, from: number, to: number) {
-  const inW = (ts?: number) => ts != null && ts >= from && ts < to;
-  let profit = 0;
-  for (const st of s.stakes) if (st.uid === uid && st.settled && inW((st as any).settledAt)) profit += (st.payout || 0) - st.amount;
-  for (const b of s.bets) {
-    if (b.kind !== 'duel' || b.status !== 'resolved' || !inW(b.resolvedAt ?? undefined)) continue;
-    const p = b.duel?.participants[uid];
-    if (p) profit += p.side === b.result ? p.amount : -p.amount;
-  }
-  const quedadas = s.quedadas.filter((q) => q.members.includes(uid) && inW(q.startedAt)).length;
-  const porra = s.picks.filter((p) => p.uid === uid && inW(s.matches.find((m) => m.id === p.matchId)?.kickoff)).reduce((a, p) => a + (p.points || 0), 0);
-  const demand = s.trades.filter((t) => t.target === uid && inW(t.at)).reduce((a, t) => a + t.qty, 0);
-  return { profit, quedadas, porra, demand };
-}
-
-export function stockChange(a: ReturnType<typeof weekActivity>) {
-  const pct = a.profit / 2000 + a.quedadas * 0.03 + a.porra * 0.01 + a.demand * 0.004;
-  return Math.max(-0.25, Math.min(0.25, pct));
-}
-
-export async function weeklyStocks() {
-  const s = S();
-  const to = Date.parse(s.week) - 1 * HOUR; // aprox. lunes 0:00 en Madrid
-  for (const st of s.stocks) {
-    if (st.week === s.week) continue;
-    const from = Date.parse(st.week) - 1 * HOUR;
-    const a = weekActivity(s, st.id, from, to);
-    const next = Math.max(10, Math.round(st.price * (1 + stockChange(a))));
-    await backend.tx(async (t) => {
-      const cur = (await t.get('stocks', st.id)) as Stock | null;
-      if (!cur || cur.week === s.week) return;
-      t.update('stocks', st.id, { price: next, week: s.week, history: [...(cur.history || []), { week: s.week, price: next }].slice(-52), lastChange: next - cur.price });
-    });
-  }
-}
-
-export async function tradeStock(target: string, qty: number) {
-  const s = S();
-  const uid = me();
-  qty = Math.trunc(qty);
-  if (!qty) return;
-  const price = priceOf(s, target);
-  const hid = `${s.season}_${uid}_${target}`;
-  await backend.tx(async (t) => {
-    const h = await t.get('holdings', hid);
-    const have = h?.qty || 0;
-    if (have + qty > ECO.stockMaxQty) fail(`Máximo ${ECO.stockMaxQty} acciones de cada persona`);
-    if (have + qty < 0) fail('No tienes tantas');
-    const w = await t.get('wallets', wid(s.season, uid));
-    const bal = w?.balance ?? ECO.startBalance;
-    const cost = qty * price;
-    if (cost > bal) fail('No tienes tantas monedas');
-    if (w) t.update('wallets', wid(s.season, uid), { balance: inc(-cost) });
-    else t.set('wallets', wid(s.season, uid), { uid, season: s.season, balance: ECO.startBalance - cost });
-    const avg = have > 0 ? (h!.cost || 0) / have : price;
-    const newCost = qty > 0 ? (h?.cost || 0) + cost : Math.round(avg * (have + qty));
-    if (h) t.update('holdings', hid, { qty: have + qty, cost: newCost });
-    else t.set('holdings', hid, { season: s.season, uid, target, qty, cost: newCost });
-    t.set('trades', newId(), { season: s.season, week: s.week, uid, target, qty, price, at: Date.now() });
-  });
+  const list = Object.entries(back).map(([u, n]) => `${nameById(u)} ${n}`);
+  if (list.length) await feedAdd(`Se quitan las acciones y se devuelve lo que se pagó por ellas: ${list.join(', ')}`, 'admin');
 }
 
 /* ---------------- Temporadas ---------------- */
@@ -1436,11 +1378,10 @@ export async function recordSeason() {
   const s = S();
   const prev = prevSeasonId(s.season);
   if (s.seasons.some((x) => x.id === prev) || !s.prevWallets.length) return;
-  // Igual que el ranking del mes: saldo + acciones (a su precio al cerrar) + lo que quedó en juego.
+  // Igual que el ranking del mes: saldo + lo que quedó en juego (+ acciones sin devolver, a lo que costaron).
   const rank = [...s.prevWallets].map((w) => {
-    const stocks = portfolioIn(s, w.uid, prev);
     const inPlay = s.stakes.filter((x) => x.uid === w.uid && !x.settled && !x.cashedOut && x.season === prev).reduce((a, x) => a + x.amount, 0);
-    return { uid: w.uid, balance: w.balance + stocks + inPlay, cash: w.balance, stocks, inPlay };
+    return { uid: w.uid, balance: w.balance + inPlay + pendingRefund(s, w.uid, prev), cash: w.balance, inPlay };
   }).sort((a, b) => b.balance - a.balance);
   const created = await backend.tx(async (t) => {
     if (await t.get('seasons', prev)) return false;
@@ -1470,23 +1411,6 @@ export async function adminAdjust(uid: string, amount: number, mode: 'give' | 't
   });
   if (announce && delta) await feedAdd(`👑 El admin ${delta > 0 ? `da ${delta}` : `quita ${-delta}`} monedas a ${nameById(uid)}${reason.trim() ? `: ${reason.trim()}` : ''}`, 'admin');
   return delta;
-}
-
-/** Quitar acciones a alguien. refund: 'value' = se le paga lo que valen hoy, 'cost' = lo que pagó, 'none' = se pierden. */
-export async function adminRemoveHolding(hid: string, refund: 'value' | 'cost' | 'none') {
-  needAdmin();
-  const s = S();
-  let back = 0, who = '';
-  await backend.tx(async (t) => {
-    const h = (await t.get('holdings', hid)) as Holding | null;
-    if (!h || !h.qty) fail('Ya no tiene esas acciones');
-    who = h!.uid;
-    back = refund === 'value' ? h!.qty * priceOf(s, h!.target) : refund === 'cost' ? Math.round(h!.cost || 0) : 0;
-    const ws = await readWallets(t, s.season, [h!.uid]);
-    t.update('holdings', hid, { qty: 0, cost: 0 });
-    credit(t, s.season, ws, h!.uid, back);
-  });
-  return back ? `Quitadas. Le devuelves ${back} a ${nameById(who)}` : 'Quitadas sin devolver nada';
 }
 
 /** Quitar una apuesta concreta de alguien (aunque siga abierta). refund = devolverle lo apostado o no. */
@@ -1631,8 +1555,7 @@ export async function runLazyJobs() {
     const jobs: (() => Promise<any>)[] = [
       () => recordSeason(),
       () => announceWeekly(),
-      () => ensureStocks(),
-      () => weeklyStocks(),
+      () => refundStocks(),
       () => ensurePredWeek(),
       ...s.matches.filter((m) => m.result && !m.paid).map((m) => () => settleMatch(m.id)),
       ...s.geoRounds.filter((r) => !r.paid && Date.now() > r.closesAt).map((r) => () => settleGeoAuthor(r)),

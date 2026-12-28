@@ -14,7 +14,6 @@ import { RankingPage, Tienda, Muro, Perfil } from './pages/Ranking';
 import { Juegos, GeoGame, WorldGame, Trivia, Wordle, Predicciones } from './pages/Juegos';
 import { PalabraRara, MasOMenos, MeConoces } from './pages/JuegosNuevos';
 import { Casino } from './pages/Casino';
-import { Acciones } from './pages/Acciones';
 import { Ajustes, ProfileForm } from './pages/Ajustes';
 import { LivePage } from './pages/Directo';
 import { Admin } from './pages/Admin';
@@ -56,7 +55,7 @@ function Tabs() {
   const tab = r[0] ?? '';
   const n = todo(s).length;
   const t = (id: string, path: string, ic: string, label: string, dot?: number) => (
-    <button className={tab === id || (id === '' && ['apuesta', 'crear', 'duelo', 'quedada', 'directo'].includes(tab)) || (id === 'juegos' && ['juego', 'casino', 'acciones'].includes(tab)) || (id === 'ranking' && ['tienda', 'muro', 'perfil', 'ajustes', 'admin'].includes(tab)) ? 'on' : ''} onClick={() => go(path)}>
+    <button className={tab === id || (id === '' && ['apuesta', 'crear', 'duelo', 'quedada', 'directo'].includes(tab)) || (id === 'juegos' && ['juego', 'casino'].includes(tab)) || (id === 'ranking' && ['tienda', 'muro', 'perfil', 'ajustes', 'admin'].includes(tab)) ? 'on' : ''} onClick={() => go(path)}>
       <span className="ic">{ic}</span>{label}{dot ? <span className="dot">{dot}</span> : null}
     </button>
   );
@@ -92,7 +91,6 @@ function Router() {
       if (b === 'predicciones') return <Predicciones />;
       return <Juegos />;
     case 'casino': return <Casino />;
-    case 'acciones': return <Acciones />;
     case 'ranking': return <RankingPage />;
     case 'tienda': return <Tienda />;
     case 'muro': return <Muro />;
@@ -117,7 +115,7 @@ function Shell() {
     if (!s.me) return;
     const t = setTimeout(() => runLazyJobs(), 1500);
     return () => clearTimeout(t);
-  }, [s.me, s.today, s.week, s.matches.length, s.geoRounds.length, s.users.length, s.stocks.length]);
+  }, [s.me, s.today, s.week, s.matches.length, s.geoRounds.length, s.users.length, s.holdings.filter((h) => h.qty > 0).length]);
   if (!s.ready) return <div className="splash"><div className="logo">LMDP</div></div>;
   if (!s.uid) return <Login />;
   if (!s.me) return <Setup />;

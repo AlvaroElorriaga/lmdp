@@ -27,8 +27,6 @@ export const ECO = {
   voteAfterHours: 48,
   porraCoins1x2: 20,
   porraCoinsExact: 100,
-  stockStart: 100,
-  stockMaxQty: 20,
 };
 
 /** Valores de fábrica: el panel de administrador guarda cambios en meta/config. */
@@ -36,7 +34,7 @@ export const ECO_DEFAULTS = { ...ECO };
 export type EcoKey = keyof typeof ECO;
 
 /** Secciones que el administrador puede apagar. */
-export const FEATURES = { casino: true, acciones: true, juegos: true, porra: true, directo: true };
+export const FEATURES = { casino: true, juegos: true, porra: true, directo: true };
 export const FEATURES_DEFAULTS = { ...FEATURES };
 export type FeatureKey = keyof typeof FEATURES;
 
@@ -61,9 +59,9 @@ export const ECO_FIELDS: { group: string; items: [EcoKey, string, ('pct' | 'num'
   { group: 'Quedada', items: [['quedadaPerNight', 'Apuestas por noche'], ['quedadaMax', 'Máximo por apuesta de quedada'], ['freePrize', 'Premio del pronóstico gratis'], ['liveMinutes', 'Minutos abiertas para apostar'], ['liveDailyCap', 'Tope diario con juegos en directo']] },
   { group: 'Resultados', items: [['confirmsNeeded', 'Confirmaciones para dar un resultado por bueno'], ['voteAfterHours', 'Horas hasta que se pasa a votación']] },
   { group: 'Juegos y casino', items: [['gamesDailyCap', 'Tope diario con los juegos'], ['raraWinner', 'Premio al ganador diario de Palabra rara'], ['momHit', 'Más o menos: monedas por acierto'], ['conocesHit', '¿Me conoces?: monedas por acierto'], ['conocesAuthor', '¿Me conoces?: premio al protagonista'], ['casinoPlays', 'Jugadas de casino al día'], ['casinoMaxBet', 'Máximo por jugada de casino']] },
-  { group: 'Porra y acciones', items: [['porraCoins1x2', 'Monedas por acertar 1X2'], ['porraCoinsExact', 'Monedas por resultado exacto'], ['stockStart', 'Precio inicial de una acción'], ['stockMaxQty', 'Máximo de acciones por persona']] },
+  { group: 'Porra', items: [['porraCoins1x2', 'Monedas por acertar 1X2'], ['porraCoinsExact', 'Monedas por resultado exacto']] },
 ];
-export const FEATURE_LABELS: Record<FeatureKey, string> = { porra: 'Porra de Liga', juegos: 'Juegos diarios', directo: 'Juegos en directo de la quedada', casino: 'Casino', acciones: 'Acciones de amigos' };
+export const FEATURE_LABELS: Record<FeatureKey, string> = { porra: 'Porra de Liga', juegos: 'Juegos diarios', directo: 'Juegos en directo de la quedada', casino: 'Casino' };
 
 /** Probabilidades a partir del historial (con suavizado; sin historial = todas iguales). */
 export function probsFromHistory(optionIds: string[], counts: Record<string, number>) {

@@ -62,7 +62,6 @@ export function Juegos() {
         <div className="grid2">
           <button className={`card tap game ${!!geo && !geoDone && geo.author !== s.uid ? 'hl' : ''}`} style={{ textAlign: 'left' }} onClick={() => go('#/juego/geo')}><span className="em">📸</span><span className="bold">Fotos de amigos</span><span className="dim">{geo ? (geo.author === s.uid ? 'Tu foto de hoy' : geoDone ? 'Hecho hoy' : `Foto de ${nameById(geo.author)}`) : canUploadGeo(s).ok ? 'Sube la foto de hoy' : `Hoy sube ${nameById(geoAuthorFor(s, s.today))}`}</span></button>
           {FEATURES.casino && <button className="card tap game" style={{ textAlign: 'left' }} onClick={() => go('#/casino')}><span className="em">🎰</span><span className="bold">Casino</span><span className="dim">{ECO.casinoPlays} jugadas al día</span></button>}
-          {FEATURES.acciones && <button className="card tap game" style={{ textAlign: 'left' }} onClick={() => go('#/acciones')}><span className="em">📈</span><span className="bold">Acciones</span><span className="dim">Invierte en tus amigos</span></button>}
         </div>
       </div>
     </>

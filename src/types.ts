@@ -153,9 +153,8 @@ export type ConocesRound = { id: string; day: string; uid: string; questions: Co
 export type PredWeek = { id: string; week: string; questions: { q: string; options: string[]; answer?: number | null; by?: string | null }[]; paid?: boolean };
 export type PredAnswer = { id: string; week: string; uid: string; answers: number[]; at: number; coins?: number };
 
-export type Stock = { id: string; price: number; history: { week: string; price: number }[]; week: string };
+/** Acciones retiradas: solo queda para devolver lo pagado. */
 export type Holding = { id: string; season: string; uid: string; target: string; qty: number; cost: number };
-export type StockTrade = { id: string; season: string; week: string; uid: string; target: string; qty: number; price: number; at: number };
 
 /** Juegos en directo de la quedada. */
 export type LiveGame = {

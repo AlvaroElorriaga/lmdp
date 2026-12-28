@@ -142,21 +142,6 @@ export function AmountInput({ value, onChange, max, quick = [10, 50, 100, 250] }
   );
 }
 
-export function Spark({ values, w = 90, h = 30 }: { values: number[]; w?: number; h?: number }) {
-  if (values.length < 2) return <svg width={w} height={h} />;
-  const min = Math.min(...values), max = Math.max(...values);
-  const sx = (i: number) => (i / (values.length - 1)) * (w - 4) + 2;
-  const sy = (v: number) => h - 3 - ((v - min) / (max - min || 1)) * (h - 6);
-  const d = values.map((v, i) => `${i ? 'L' : 'M'}${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join(' ');
-  const up = values[values.length - 1] >= values[0];
-  return (
-    <svg className="spark" width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
-      <path d={d} fill="none" stroke={up ? 'var(--green)' : 'var(--red)'} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx={sx(values.length - 1)} cy={sy(values[values.length - 1])} r={2.6} fill={up ? 'var(--green)' : 'var(--red)'} />
-    </svg>
-  );
-}
-
 export function Countdown({ to }: { to: number }) {
   const [, setT] = useState(0);
   useEffect(() => { const i = setInterval(() => setT((x) => x + 1), 1000); return () => clearInterval(i); }, []);

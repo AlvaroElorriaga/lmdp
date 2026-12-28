@@ -25,13 +25,13 @@ export function RankingPage() {
         <Seg value={tab} onChange={setTab} options={[['season', seasonName(s.season).split(' ')[0].replace(/^./, (c) => c.toUpperCase())], ['history', 'Campeones']]} />
         {tab === 'season' ? (
           <>
-            <div className="dim">Cuenta el saldo más lo que tienes en juego y en acciones. El día 1 todos vuelven a {fmtCoins(ECO.startBalance)}.</div>
+            <div className="dim">Cuenta el saldo más lo que tienes en juego. El día 1 todos vuelven a {fmtCoins(ECO.startBalance)}.</div>
             <div className="card list">
               {r.map((x, i) => (
                 <div key={x.uid} className="li">
                   <span className="bold" style={{ width: 22, color: i === 0 ? 'var(--gold)' : undefined }}>{i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1}</span>
                   <div className="grow">
-                    <Person uid={x.uid} sub={[x.stocks ? `${fmtCoins(x.stocks)} en acciones` : '', i === r.length - 1 && r.length > 1 ? '🆘 rescate +10 %' : ''].filter(Boolean).join(' · ')} right={<Coins n={x.total} />} />
+                    <Person uid={x.uid} sub={[i === r.length - 1 && r.length > 1 ? '🆘 rescate +10 %' : ''].filter(Boolean).join(' · ')} right={<Coins n={x.total} />} />
                     {x.inPlay > 0 && <button className="chip tap" style={{ marginTop: 4 }} onClick={() => setPlayOf(x.uid)}>🎲 {fmtCoins(x.inPlay)} en juego ›</button>}
                   </div>
                 </div>
