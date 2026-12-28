@@ -43,6 +43,34 @@ describe('Palabra rara', () => {
     expect(checkRara(t, 'jirafa').kind).toBe('no');
     expect(checkRara(t, 'zzzz').kind).toBe('no');
   });
+  it('da igual plural, artículo o palabra genérica', () => {
+    const words = ['tomate', 'manchego', 'río Ebro', 'nuez', 'pez', 'queso de cabra', 'cabrales', 'casa', 'caso'].map((main) => ({ main, forms: [main], pts: 3 }));
+    const th: RaraTheme = { id: 'y', tema: 'Prueba', words, index: new Map(words.map((w) => [norm(w.main), w] as const)) };
+    const ok = (txt: string, main: string) => expect(checkRara(th, txt), txt).toMatchObject({ kind: 'ok', word: { main } });
+    ok('tomates', 'tomate'); ok('los tomates', 'tomate'); ok('Queso manchego', 'manchego'); ok('Ebro', 'río Ebro'); ok('el ebro', 'río Ebro');
+    ok('nueces', 'nuez'); ok('queso cabra', 'queso de cabra');
+    expect(checkRara(th, 'cas').kind).toBe('no');
+    expect(checkRara(th, 'cass').kind).toBe('no');
+  });
+  it('en los temas de verdad entran las palabras de la calle', () => {
+    const by = Object.fromEntries(RARA_THEMES.map((x) => [x.id, x]));
+    const pruebas: [string, string[]][] = [
+      ['animales-salvajes', ['el tigre', 'leones', 'hipopotamo', 'jirafas']],
+      ['quesos', ['queso manchego', 'manchego', 'idiazabal', 'queso azul', 'gouda']],
+      ['rios', ['Ebro', 'rio nervion', 'Tajo', 'Amazonas']],
+      ['paises', ['Andorra', 'Kenia', 'Bután', 'Corea del Sur', 'estados unidos', 'Holanda']],
+      ['apellidos', ['Elorriaga', 'Garcia', 'Echevarria', 'Zubizarreta']],
+      ['chicos', ['Alvaro', 'Jon', 'Pepe', 'Unax']], ['chicas', ['Maria', 'Nerea', 'Ane', 'Pepa']],
+      ['peliculas', ['titanic', 'Padrino', 'los vengadores', 'Shrek']],
+      ['futbolistas-extranjeros', ['Messi', 'Zidane', 'mbappe', 'Modric']],
+      ['athletic', ['Muniain', 'Iñaki Williams', 'sancet', 'aduriz']],
+      ['profesiones', ['fontanera', 'medicos', 'streamer']], ['bar', ['taburetes', 'vasos', 'cerveza']], ['playa', ['la arena', 'toallas', 'chanclas']],
+      ['prendas-de-ropa', ['pantalones', 'camisetas', 'chupa']], ['partes-del-cuerpo', ['los ojos', 'manos', 'rodilla']],
+      ['carreras', ['ade', 'mates', 'ingeniería informática', 'Medicina']],
+    ];
+    const fallan = pruebas.flatMap(([id, ws]) => ws.filter((w) => checkRara(by[id], w).kind !== 'ok').map((w) => id + ': ' + w));
+    expect(fallan).toEqual([]);
+  });
   it('hay temas de sobra y 7 distintos cada día', () => {
     expect(RARA_THEMES.length).toBeGreaterThanOrEqual(60);
     const day = raraThemesFor('2026-12-22');
