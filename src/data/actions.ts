@@ -1179,19 +1179,20 @@ export async function saveProgress(game: string, day: string, data: any) {
 export async function settleRara(day: string) {
   const s = S();
   if (day >= s.today || s.meta[`rara_${day}`]) return;
-  const list = s.games.filter((g) => g.game === 'rara' && g.day === day);
-  if (!list.length) return;
-  const best = Math.max(...list.map((g) => g.score));
-  if (best <= 0) return;
-  const winners = list.filter((g) => g.score === best).map((g) => g.uid);
-  const done = await backend.tx(async (t) => {
-    if (await t.get('meta', `rara_${day}`)) return false;
+  const won = await backend.tx(async (t) => {
+    if (await t.get('meta', `rara_${day}`)) return null;
+    // Se leen del servidor una a una: la copia del móvil puede no tener los últimos resultados.
+    const list: { uid: string; score: number }[] = [];
+    for (const u of s.users) { const g = await t.get('games', `rara_${day}_${u.id}`); if (g) list.push({ uid: u.id, score: g.score }); }
+    const best = Math.max(0, ...list.map((g) => g.score));
+    if (best <= 0) return null;
+    const winners = list.filter((g) => g.score === best).map((g) => g.uid);
     const ws = await readWallets(t, s.season, winners);
     t.set('meta', `rara_${day}`, { winners, points: best, prize: ECO.raraWinner, at: Date.now() });
     for (const u of winners) credit(t, s.season, ws, u, ECO.raraWinner);
-    return true;
+    return { winners, best };
   });
-  if (done) await feedAdd(`🦄 ${joinNames(winners.map(nameById))} ganó la Palabra rara del ${Number(day.slice(8))} con ${best} puntos (+${ECO.raraWinner})`, 'juego');
+  if (won) await feedAdd(`🦄 ${joinNames(won.winners.map(nameById))} ganó la Palabra rara del ${Number(day.slice(8))} con ${won.best} puntos (+${ECO.raraWinner})`, 'juego');
 }
 
 /* ¿Me conoces?: cada día le toca a uno, por turno. Prepara sus 5 preguntas antes de las 23:00 del día anterior. */
