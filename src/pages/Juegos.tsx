@@ -9,6 +9,7 @@ import {
   loadProgress, saveProgress, conocesAuthorFor, conocesDeadline,
 } from '../data/actions';
 import { TRIVIA } from '../content/content';
+import { TRIVIAL_ESPECIAL } from '../content/trivialEspecial';
 import WORDS from '../content/palabras-dia.json';
 import VALID from '../content/palabras-validas.json';
 import { seeded, shuffle } from '../lib/rand';
@@ -34,9 +35,10 @@ export function Juegos() {
   const conSub = myTurnTomorrow && !preparedTomorrow ? 'Mañana te toca: prepara tus preguntas'
     : conToday ? (conToday.uid === s.uid ? 'Hoy preguntan por ti' : g('conoces') ? `${g('conoces')!.score}/5 hoy` : `Hoy: ${nameById(conToday.uid)}`)
     : conAuthor ? `Hoy le tocaba a ${nameById(conAuthor)}` : 'Cada día, uno';
+  const esp = TRIVIAL_ESPECIAL[s.today];
   const cards: [string, string, string, string, boolean][] = [
     ['mundo', '🌍', '¿Dónde es?', g('mundo') ? `${g('mundo')!.score.toLocaleString('es-ES')} puntos hoy` : 'Una foto del mundo', !g('mundo')],
-    ['trivial', '🧠', 'Trivial', g('trivial') ? `${g('trivial')!.score}/10 hoy` : '10 preguntas', !g('trivial')],
+    ['trivial', esp?.em ?? '🧠', esp?.name ?? 'Trivial', g('trivial') ? `${g('trivial')!.score}/10 hoy` : '10 preguntas', !g('trivial')],
     ['palabra', '🔤', 'Palabra del día', g('palabra') ? (g('palabra')!.score <= 6 ? `En ${g('palabra')!.score}` : 'Fallada') : '6 intentos', !g('palabra')],
     ['rara', '🦄', 'Palabra rara', g('rara') ? `${g('rara')!.score} puntos hoy` : '7 temas', !g('rara')],
     ['mentes', '🔗', 'Mentes conectadas', g('mentes') ? 'Mañana se sabe' : '5 palabras, un minuto', !g('mentes')],
@@ -249,8 +251,9 @@ const triviaOrder = shuffle(TRIVIA.map((_, i) => i), seeded('trivial-orden'));
 function triviaFor(day: string) {
   const n = dayNumber(Date.parse(day) + 12 * HOUR);
   const start = (n * 10) % triviaOrder.length;
+  const esp = TRIVIAL_ESPECIAL[day];
   return Array.from({ length: 10 }, (_, k) => {
-    const q = TRIVIA[triviaOrder[(start + k) % triviaOrder.length]];
+    const q = esp ? esp.qs[k] : TRIVIA[triviaOrder[(start + k) % triviaOrder.length]];
     return { ...q, answers: shuffle([q.ok, ...q.bad], seeded(`${day}-${k}`)) };
   });
 }
@@ -273,6 +276,7 @@ type TriviaProg = { i: number; score: number; deadline: number; picked: string |
 export function Trivia() {
   const s = useApp();
   const { run } = useAct();
+  const esp = TRIVIAL_ESPECIAL[s.today];
   const qs = useMemo(() => triviaFor(s.today), [s.today]);
   const done = s.games.find((g) => g.game === 'trivial' && g.day === s.today && g.uid === s.uid);
   const [prog, setProg] = useProgress<TriviaProg>('trivial', s.today);
@@ -296,7 +300,7 @@ export function Trivia() {
   const today = s.games.filter((g) => g.game === 'trivial' && g.day === s.today).sort((a, b) => b.score - a.score);
   return (
     <>
-      <Top title="Trivial" backBtn />
+      <Top title={esp?.name ?? 'Trivial'} backBtn />
       <div className="page">
         {prog === undefined && !done ? <div className="card center dim">Cargando…</div> : done || i >= 10 ? (
           <>
@@ -305,8 +309,8 @@ export function Trivia() {
           </>
         ) : i < 0 ? (
           <div className="card col center">
-            <div style={{ fontSize: 48 }}>🧠</div>
-            <h2>10 preguntas de cultura general</h2>
+            <div style={{ fontSize: 48 }}>{esp?.em ?? '🧠'}</div>
+            <h2>{esp?.title ?? '10 preguntas de cultura general'}</h2>
             <div className="dim">15 segundos cada una. 5 monedas por acierto. Las mismas para todos hoy. Solo una partida al día: si sales a medias, al volver sigues donde lo dejaste y el reloj no se para.</div>
             <button className="btn primary" onClick={nextQ}>Empezar</button>
           </div>
