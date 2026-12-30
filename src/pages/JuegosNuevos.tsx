@@ -3,7 +3,7 @@ import { useApp } from '../data/store';
 import { Top, useAct, Person, Sheet, toast, Avatar } from '../components/ui';
 import { earnGame, nameById, conocesAuthorFor, conocesDeadline, saveConoces, answerConoces, conocesRight } from '../data/actions';
 import { useProgress } from './Juegos';
-import { RARA_PER_DAY, RARA_SECONDS, RARA_THEMES, raraThemesFor, checkRara, rarityName, type RaraWord } from '../content/rara';
+import { RARA_PER_DAY, RARA_SECONDS, raraThemesFor, checkRara, rarityName, type RaraWord } from '../content/rara';
 import { MOM_ROUNDS, MOM_SECONDS, momRoundsFor, fmtMom } from '../content/masomenos';
 import { CONOCES_IDEAS, CONOCES_QUESTIONS, CONOCES_TYPES, type ConocesType } from '../content/meconoces';
 import { ECO } from '../lib/economy';
@@ -115,7 +115,7 @@ export function PalabraRara() {
                 <div className="bold">{tema}</div>
                 {today.map((g) => { const w = (g.detail?.words ?? []).find((x: any) => x.theme === tema); return <div key={g.id} className="row small"><span className="grow">{nameById(g.uid)}</span><span className={w?.word ? '' : 'dim'}>{w?.word || '—'}</span><b style={{ width: 34, textAlign: 'right' }}>{w?.pts || 0}</b></div>; })}
                 {(() => {
-                  const th = RARA_THEMES.find((t) => t.tema === tema);
+                  const th = themes.find((t) => t.tema === tema);
                   if (!th) return null;
                   const mineW = (done?.detail?.words ?? []).find((x: any) => x.theme === tema)?.word;
                   return openList === tema

@@ -1,4 +1,5 @@
 import { looseKey } from './rara';
+import { DIA_ESPECIAL } from './especial';
 import { editDistance, norm } from '../lib/norm';
 import { seeded, shuffle } from '../lib/rand';
 import { dayNumber, HOUR } from '../lib/time';
@@ -42,6 +43,8 @@ sábado por la noche, lunes por la mañana, primera cita, viaje en coche, comida
 const order = shuffle(MENTES_WORDS.map((_, i) => i), seeded('mentes-orden'));
 /** Las 5 palabras del día, iguales para todos. No se repite ninguna hasta que han salido todas. */
 export function mentesFor(day: string): string[] {
+  const esp = DIA_ESPECIAL[day];
+  if (esp) return esp.mentes;
   const n = dayNumber(Date.parse(day) + 12 * HOUR);
   return Array.from({ length: MENTES_PER_DAY }, (_, k) => MENTES_WORDS[order[(n * MENTES_PER_DAY + k) % order.length]]);
 }

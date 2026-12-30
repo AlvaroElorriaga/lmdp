@@ -1,10 +1,11 @@
 import { norm, editDistance, typoAllowance } from '../lib/norm';
 import { seeded, shuffle } from '../lib/rand';
 import { dayNumber, HOUR } from '../lib/time';
+import { DIA_ESPECIAL } from './especial';
 
 /** Palabra rara: cada tema tiene su lista de palabras con su rareza (1, 3, 6 o 10 puntos).
  *  Los temas están en src/content/rara/*.json. Cada palabra se escribe «forma|alias|alias=puntos». */
-type RawTheme = { id: string; tema: string; w: string[] };
+export type RawTheme = { id: string; tema: string; w: string[] };
 export type RaraWord = { main: string; forms: string[]; pts: number };
 export type RaraTheme = { id: string; tema: string; words: RaraWord[]; index: Map<string, RaraWord> };
 
@@ -47,6 +48,8 @@ export const RARA_THEMES: RaraTheme[] = (() => {
 const order = shuffle(RARA_THEMES.map((_, i) => i), seeded('rara-orden'));
 export function raraThemesFor(day: string): RaraTheme[] {
   if (!RARA_THEMES.length) return [];
+  const esp = DIA_ESPECIAL[day];
+  if (esp) return [...esp.raraNuevos.map(parse), ...RARA_THEMES.filter((t) => esp.raraFijos.includes(t.id))];
   const n = dayNumber(Date.parse(day) + 12 * HOUR);
   const per = Math.min(RARA_PER_DAY, RARA_THEMES.length);
   return Array.from({ length: per }, (_, k) => RARA_THEMES[order[(n * per + k) % order.length]]);

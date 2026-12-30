@@ -10,6 +10,7 @@ import {
 } from '../data/actions';
 import { TRIVIA } from '../content/content';
 import { TRIVIAL_ESPECIAL } from '../content/trivialEspecial';
+import { DIA_ESPECIAL } from '../content/especial';
 import WORDS from '../content/palabras-dia.json';
 import VALID from '../content/palabras-validas.json';
 import { seeded, shuffle } from '../lib/rand';
@@ -36,13 +37,14 @@ export function Juegos() {
     : conToday ? (conToday.uid === s.uid ? 'Hoy preguntan por ti' : g('conoces') ? `${g('conoces')!.score}/5 hoy` : `Hoy: ${nameById(conToday.uid)}`)
     : conAuthor ? `Hoy le tocaba a ${nameById(conAuthor)}` : 'Cada día, uno';
   const esp = TRIVIAL_ESPECIAL[s.today];
+  const sub = DIA_ESPECIAL[s.today]?.sub;
   const cards: [string, string, string, string, boolean][] = [
     ['mundo', '🌍', '¿Dónde es?', g('mundo') ? `${g('mundo')!.score.toLocaleString('es-ES')} puntos hoy` : 'Una foto del mundo', !g('mundo')],
     ['trivial', esp?.em ?? '🧠', esp?.name ?? 'Trivial', g('trivial') ? `${g('trivial')!.score}/10 hoy` : '10 preguntas', !g('trivial')],
-    ['palabra', '🔤', 'Palabra del día', g('palabra') ? (g('palabra')!.score <= 6 ? `En ${g('palabra')!.score}` : 'Fallada') : '6 intentos', !g('palabra')],
-    ['rara', '🦄', 'Palabra rara', g('rara') ? `${g('rara')!.score} puntos hoy` : '7 temas', !g('rara')],
-    ['mentes', '🔗', 'Mentes conectadas', g('mentes') ? 'Mañana se sabe' : '5 palabras, un minuto', !g('mentes')],
-    ['masomenos', '⚖️', 'Más o menos', g('masomenos') ? `${g('masomenos')!.score} seguidos hoy` : '¿Cuál tiene más?', !g('masomenos')],
+    ['palabra', '🔤', 'Palabra del día', g('palabra') ? (g('palabra')!.score <= 6 ? `En ${g('palabra')!.score}` : 'Fallada') : sub ?? '6 intentos', !g('palabra')],
+    ['rara', '🦄', 'Palabra rara', g('rara') ? `${g('rara')!.score} puntos hoy` : sub ?? '7 temas', !g('rara')],
+    ['mentes', '🔗', 'Mentes conectadas', g('mentes') ? 'Mañana se sabe' : sub ?? '5 palabras, un minuto', !g('mentes')],
+    ['masomenos', '⚖️', 'Más o menos', g('masomenos') ? `${g('masomenos')!.score} seguidos hoy` : sub ?? '¿Cuál tiene más?', !g('masomenos')],
     ['conoces', '🤔', '¿Me conoces?', conSub, (myTurnTomorrow && !preparedTomorrow) || (!!conToday && conToday.uid !== s.uid && !g('conoces'))],
     ['predicciones', '🔮', 'Predicciones', predDone ? 'Hechas esta semana' : pw && s.now < predDeadline(pw.week) ? 'Hasta el martes' : 'Cerradas', !predDone && !!pw && s.now < predDeadline(pw.week)],
   ];
@@ -336,7 +338,7 @@ export function Trivia() {
 
 const VALID_SET = new Set(VALID as string[]);
 const wordOrder = shuffle((WORDS as string[]).map((_, i) => i), seeded('palabra-orden'));
-function wordFor(day: string) { return (WORDS as string[])[wordOrder[dayNumber(Date.parse(day) + 12 * HOUR) % wordOrder.length]]; }
+function wordFor(day: string) { return DIA_ESPECIAL[day]?.palabra ?? (WORDS as string[])[wordOrder[dayNumber(Date.parse(day) + 12 * HOUR) % wordOrder.length]]; }
 function colorize(guess: string, word: string) {
   const res = Array(5).fill('b');
   const rest: Record<string, number> = {};
