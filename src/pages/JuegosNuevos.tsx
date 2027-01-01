@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../data/store';
 import { Top, useAct, Person, Sheet, toast, Avatar } from '../components/ui';
-import { earnGame, nameById, conocesAuthorFor, conocesDeadline, saveConoces, answerConoces, conocesRight } from '../data/actions';
+import { earnGame, nameById, conocesAuthorFor, conocesDeadline, saveConoces, answerConoces } from '../data/actions';
+import { conocesHits, conocesRight } from '../lib/conoces';
 import { useProgress } from './Juegos';
 import { RARA_PER_DAY, RARA_SECONDS, raraThemesFor, checkRara, rarityName, type RaraWord } from '../content/rara';
 import { MOM_ROUNDS, MOM_SECONDS, momRoundsFor, fmtMom } from '../content/masomenos';
@@ -288,14 +289,16 @@ function AnswerInput({ q, idx, day, author, value, onChange }: { q: ConocesQ; id
   }
 }
 
-type Draft = { q: string; type: ConocesType; options: string[]; answer: string; accepted: string };
-const emptyDraft = (): Draft => ({ q: '', type: 'opciones', options: ['', '', '', ''], answer: '', accepted: '' });
+/** good: posición de la opción buena (-1 = sin marcar). Por posición y no por texto, para que no cambie al escribir otra opción parecida. */
+type Draft = { q: string; type: ConocesType; options: string[]; good: number; answer: string; accepted: string };
+const emptyDraft = (): Draft => ({ q: '', type: 'opciones', options: ['', '', '', ''], good: -1, answer: '', accepted: '' });
 function toDraft(q: ConocesQ): Draft {
-  return { q: q.q, type: q.type, options: q.options ?? ['', '', '', ''], answer: q.type === 'texto' ? '' : String(q.answer), accepted: (q.accepted ?? []).join(', ') };
+  const good = (q.options ?? []).findIndex((o) => o.trim() === String(q.answer).trim());
+  return { q: q.q, type: q.type, options: q.options ?? ['', '', '', ''], good, answer: q.type === 'texto' ? '' : String(q.answer), accepted: (q.accepted ?? []).join(', ') };
 }
 function fromDraft(d: Draft): ConocesQ {
   return {
-    q: d.q, type: d.type, answer: d.answer,
+    q: d.q, type: d.type, answer: d.type === 'opciones' ? d.options[d.good] ?? '' : d.answer,
     ...(d.type === 'opciones' ? { options: d.options } : {}),
     ...(d.type === 'texto' ? { accepted: d.accepted.split(',').map((x) => x.trim()).filter(Boolean) } : {}),
   };
@@ -316,17 +319,17 @@ function Editor({ day }: { day: string }) {
         <div key={i} className="card col" style={{ gap: 8 }}>
           <div className="row"><span className="bold grow">Pregunta {i + 1}</span><button className="btn small ghost" onClick={() => setIdeasFor(i)}>💡 Ideas</button></div>
           <input placeholder="Escribe la pregunta" value={q.q} onChange={(e) => set(i, { q: e.target.value })} />
-          <div className="chips">{CONOCES_TYPES.map(([t, label]) => <button key={t} className={`chip ${q.type === t ? 'on' : ''}`} onClick={() => set(i, { type: t, answer: '' })}>{label}</button>)}</div>
+          <div className="chips">{CONOCES_TYPES.map(([t, label]) => <button key={t} className={`chip ${q.type === t ? 'on' : ''}`} onClick={() => set(i, { type: t, answer: '', good: -1 })}>{label}</button>)}</div>
           <div className="dim small">{CONOCES_TYPES.find((t) => t[0] === q.type)![2]}</div>
           {q.type === 'opciones' && q.options.map((o, k) => (
             <div key={k} className="row">
-              <button className={`chip ${q.answer && q.answer === o ? 'ok on' : ''}`} title="Marcar como buena" onClick={() => o.trim() && set(i, { answer: o })}>{q.answer && q.answer === o ? '✓' : '○'}</button>
-              <input className="grow" placeholder={`Opción ${k + 1}`} value={o} onChange={(e) => { const opts = [...q.options]; opts[k] = e.target.value; set(i, { options: opts, answer: q.answer === o ? e.target.value : q.answer }); }} />
+              <button className={`chip ${q.good === k ? 'ok on' : ''}`} title="Marcar como buena" onClick={() => o.trim() && set(i, { good: k })}>{q.good === k ? '✓' : '○'}</button>
+              <input className="grow" placeholder={`Opción ${k + 1}`} value={o} onChange={(e) => { const opts = [...q.options]; opts[k] = e.target.value; set(i, { options: opts }); }} />
             </div>
           ))}
           {q.type === 'opciones' && <div className="dim small">Toca el círculo de la opción buena.</div>}
           {q.type === 'texto' && <input placeholder="Respuestas buenas, separadas por comas" value={q.accepted} onChange={(e) => set(i, { accepted: e.target.value })} />}
-          {q.type === 'texto' && <div className="dim small">Da igual las mayúsculas y las tildes, y se perdonan 1 o 2 letras mal.</div>}
+          {q.type === 'texto' && <div className="dim small">Dan igual las mayúsculas, las tildes y el artículo (el, la…), y se perdonan 1 o 2 letras mal.</div>}
           {q.type === 'fecha' && <DateInput value={q.answer} onChange={(v) => set(i, { answer: v })} />}
           {q.type === 'hora' && <input type="time" value={q.answer} onChange={(e) => set(i, { answer: e.target.value })} />}
           {q.type === 'numero' && <input type="number" inputMode="decimal" placeholder="La respuesta" value={q.answer} onChange={(e) => set(i, { answer: e.target.value })} />}
@@ -338,7 +341,7 @@ function Editor({ day }: { day: string }) {
         <h2>Ideas de preguntas</h2>
         <div className="list">
           {CONOCES_IDEAS.filter(([q]) => !used.has(q)).map(([q, t]) => (
-            <button key={q} className="li tap" style={{ textAlign: 'left', width: '100%' }} onClick={() => { set(ideasFor!, { q, type: t, answer: '', options: ['', '', '', ''], accepted: '' }); setIdeasFor(null); }}>
+            <button key={q} className="li tap" style={{ textAlign: 'left', width: '100%' }} onClick={() => { set(ideasFor!, { q, type: t, answer: '', options: ['', '', '', ''], good: -1, accepted: '' }); setIdeasFor(null); }}>
               <span className="grow">{q}</span><span className="dim small">{CONOCES_TYPES.find((x) => x[0] === t)![1]}</span>
             </button>
           ))}
@@ -350,7 +353,7 @@ function Editor({ day }: { day: string }) {
 
 function Results({ r }: { r: ConocesRound }) {
   const s = useApp();
-  const res = s.games.filter((g) => g.game === 'conoces' && g.day === r.day).sort((a, b) => b.score - a.score);
+  const res = s.games.filter((g) => g.game === 'conoces' && g.day === r.day).map((g) => ({ ...g, score: conocesHits(r.questions, g) })).sort((a, b) => b.score - a.score);
   const mine = res.find((g) => g.uid === s.uid);
   return (
     <>
@@ -413,7 +416,7 @@ export function MeConoces() {
               </>
             ) : mine ? (
               <>
-                <div className="card center col"><div className="big">{mine.score}/{round.questions.length}</div><div className="dim">¿Cuánto conoces a {nameById(round.uid)}?</div></div>
+                <div className="card center col"><div className="big">{conocesHits(round.questions, mine)}/{round.questions.length}</div><div className="dim">¿Cuánto conoces a {nameById(round.uid)}?</div></div>
                 <Results r={round} />
               </>
             ) : (

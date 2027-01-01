@@ -34,12 +34,15 @@ export function typoAllowance(word: string) {
   return n <= 4 ? 0 : n <= 7 ? 1 : 2;
 }
 
-/** ¿Vale lo escrito como alguna de las respuestas aceptadas? (exacto o con una errata pequeña) */
+const sinArticulo = (s: string) => s.replace(/^(el|la|los|las|un|una|unos|unas) (?=.)/, '');
+
+/** ¿Vale lo escrito como alguna de las respuestas aceptadas? (exacto o con una errata pequeña; da igual el artículo) */
 export function matchesAny(input: string, accepted: string[]) {
   const x = norm(input);
   if (!x) return false;
+  const same = (v: string, y: string) => v === y || (y.length > 0 && editDistance(v, y, 2) <= typoAllowance(y));
   return accepted.some((a) => {
     const y = norm(a);
-    return y === x || (y.length > 0 && editDistance(x, y, 2) <= typoAllowance(y));
+    return same(x, y) || same(sinArticulo(x), sinArticulo(y));
   });
 }

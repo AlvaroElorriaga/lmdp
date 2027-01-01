@@ -8,7 +8,7 @@ import { seeded, shuffle, pick } from '../lib/rand';
 import { QUEDADA_TEMPLATES, CANCIONES, type OptSpec, type Template } from '../content/plantillas';
 import { SHOP, NAME_COLORS, type ShopItem } from '../content/tienda';
 import { PRED_BANK } from '../content/predicciones';
-import { matchesAny } from '../lib/norm';
+import { conocesRight } from '../lib/conoces';
 import { scoreMentes, type MentesAnswer } from '../content/mentes';
 import type { ConocesQ, ConocesRound } from '../types';
 import type { Bet, Match, Option, Purchase, Quedada, Stake, User, Wallet, GeoRound, PredWeek, WorldRound, LiveGame, MisionSlot, Holding } from '../types';
@@ -1263,7 +1263,7 @@ export async function saveConoces(day: string, questions: ConocesQ[]) {
     if (q.type === 'amigo' && !s.userMap[String(q.answer)]) fail(`${n}elige al amigo`);
   });
   const clean = questions.map((q) => ({
-    q: q.q.trim(), type: q.type, answer: q.type === 'numero' ? Number(q.answer) : q.type === 'texto' ? q.accepted!.map((a) => a.trim()).filter(Boolean)[0] : String(q.answer),
+    q: q.q.trim(), type: q.type, answer: q.type === 'numero' ? Number(q.answer) : q.type === 'texto' ? q.accepted!.map((a) => a.trim()).filter(Boolean)[0] : String(q.answer).trim(),
     ...(q.type === 'opciones' ? { options: q.options!.map((o) => o.trim()) } : {}),
     ...(q.type === 'texto' ? { accepted: q.accepted!.map((a) => a.trim()).filter(Boolean) } : {}),
   }));
@@ -1272,21 +1272,6 @@ export async function saveConoces(day: string, questions: ConocesQ[]) {
   if (first) {
     await earnGame('conoces-autor', day, 0, ECO.conocesAuthor).catch(() => 0);
     await feedAdd(`🤔 ${nameById(uid)} ya ha preparado sus preguntas de ¿Me conoces? para mañana`, 'juego');
-  }
-}
-
-/** ¿Está bien contestada? */
-export function conocesRight(q: ConocesQ, a: any) {
-  if (a == null || a === '') return false;
-  switch (q.type) {
-    case 'numero': return Number(a) === Number(q.answer);
-    case 'hora': {
-      const m = (x: string) => { const [h, mi] = String(x).split(':').map(Number); return h * 60 + mi; };
-      const d = Math.abs(m(a) - m(String(q.answer)));
-      return Math.min(d, 1440 - d) <= 15;
-    }
-    case 'texto': return matchesAny(String(a), q.accepted ?? [String(q.answer)]);
-    default: return String(a) === String(q.answer);
   }
 }
 
